@@ -1,0 +1,12 @@
+{
+  "route": "/webhook",
+  "profile": "Svix v1, raw UTF-8 JSON, 300 second window",
+  "key": "svix-id",
+  "effect": "SQLite credit",
+  "expected": 1,
+  "assumptions": [
+    "Retries retain the same message ID",
+    "One provider and one tenant",
+    "No external side effects"
+  ]
+}

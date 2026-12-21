@@ -1,0 +1,53 @@
+{
+  "name": "hooktrace",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "preflight": "node scripts/preflight.mjs",
+    "test": "vitest run",
+    "types": "tsc --noEmit",
+    "lint": "eslint src tests sample web scripts fixtures",
+    "check": "npm run preflight && npm run types && npm run lint && npm test && npm run build",
+    "demo": "node --import tsx src/job.ts demo",
+    "audit-job": "node --import tsx src/job.ts audit",
+    "repair": "node --import tsx src/job.ts repair",
+    "resume": "node --import tsx src/job.ts resume",
+    "recovery": "node --import tsx src/recovery.ts",
+    "night": "node --import tsx src/night.ts",
+    "build": "vite build",
+    "dashboard": "node --import tsx src/api.ts",
+    "dev": "vite",
+    "gate": "node --import tsx src/job.ts review",
+    "coverage": "vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "^1.7.0",
+    "@future-agi/omega-sdk": "^1.7.0",
+    "express": "^5.1.0",
+    "svix": "^1.70.0",
+    "zod": "^4.1.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "lucide-react": "^0.544.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.18.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@tailwindcss/vite": "^4.1.0",
+    "tailwindcss": "^4.1.0",
+    "vite": "^7.1.0",
+    "vitest": "^3.2.6",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2",
+    "eslint": "^9.35.0",
+    "typescript-eslint": "^8.43.0",
+    "@eslint/js": "^9.35.0",
+    "@vitest/coverage-v8": "^3.2.6"
+  }
+}
