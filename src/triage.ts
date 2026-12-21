@@ -26,9 +26,12 @@ const providerId='tirion-triage'
 const diagnosis:AgentSpec={id:'diagnosis',name:'Failure diagnostician',model:providerId,tools:[],
  instructions:'Diagnose the measured SQLite credit failures. Check retries against distinct IDs and denied requests. Return only JSON {"finding":"duplicate-credit"} if repeated IDs cause excess credits, otherwise {"finding":"uncertain"}.'}
 const remediation:AgentSpec={id:'remediation',name:'Remediation reviewer',model:providerId,tools:[],
- instructions:'Independently check the finding against every measurement. Choose SQLite ignore-on-ID-conflict only if it addresses all failures while preserving distinct credits. If uncertain or inconsistent block. Return only JSON {"decision":"ignore-id-conflict"} or {"decision":"block"}.'}
+ instructions:'Independently check the finding against every measurement. Choose SQLite ignore-on-ID-conflict only if it addresses all failures while preserving distinct credits. If uncertain or inconsistent block. Use the reason retry-overcredit-distinct-preserved only when sequential, concurrent and crash retries overcredit while distinct IDs stay correct. Return only JSON {"decision":"ignore-id-conflict","reason":"retry-overcredit-distinct-preserved"} or {"decision":"block"}.'}
 const finding=z.strictObject({finding:z.enum(['duplicate-credit','uncertain'])})
-const choice=z.strictObject({decision:z.enum(['ignore-id-conflict','block'])})
+const choice=z.discriminatedUnion('decision',[
+ z.strictObject({decision:z.literal('ignore-id-conflict'),reason:z.literal('retry-overcredit-distinct-preserved')}),
+ z.strictObject({decision:z.literal('block')})
+])
 const turn=z.strictObject({input_tokens:z.int().nonnegative(),cached_input_tokens:z.int().nonnegative(),output_tokens:z.int().nonnegative(),provider_request_attempts:z.literal(1)})
 const response=z.object({final_text:z.string().min(1).max(256),usage:z.object({turn:turn.loose()})})
 

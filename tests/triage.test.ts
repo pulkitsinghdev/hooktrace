@@ -16,7 +16,7 @@ function output(answer:object,changes:object={}){
    usage:{pricing_status:[price],turn},final_text:JSON.stringify(answer),...changes})
 }
 const yes=output({finding:'duplicate-credit'})
-const approve=output({decision:'ignore-id-conflict'})
+const approve=output({decision:'ignore-id-conflict',reason:'retry-overcredit-distinct-preserved'})
 function fixture(){
  const job:Meta={id:randomUUID(),mode:'audit',start:new Date().toISOString(),revision:'unit'}
  const {id}=job
@@ -55,6 +55,14 @@ it('runs two native nodes, passes only the validated finding, and reuses both re
  expect(launch).toHaveBeenCalledTimes(2)
  save(job.id,'remediation',{decision:'ignore-id-conflict'})
  expect(()=>authorized(job)).toThrow()
+})
+it('withholds worker authority when the repair decision has no justification',async()=>{
+ const {job}=fixture()
+ const launch=vi.fn<(prompt:string)=>string>().mockReturnValueOnce(yes).mockReturnValueOnce(output({decision:'ignore-id-conflict'}))
+ await run(job,launch).catch(()=>undefined)
+ expect(launch).toHaveBeenCalledTimes(2)
+ expect(()=>authorized(job)).toThrow()
+ expect(read(job.id,'worker')).toBeUndefined()
 })
 it.each([[yes,output({decision:'block'})],[output({finding:'uncertain'}),approve]])('requires agreement before worker execution',async(first,second)=>{
  const {job}=fixture()

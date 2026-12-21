@@ -22,7 +22,7 @@ Check Get-Command tirion and tirion --help against the [official documentation](
 
 The [contribution audit](PROVENANCE.md) records the original source and subsequent Tirion work. Review the two agent steps in src/triage.ts before running an audit or repair. The offline Vitest fixtures exercise the handoff logic without account access. Each live agent uses a separate CLI session. An interrupted call with a saved intent and no validated receipt requires review.
 
-The model budget for the reference watch is zero. A supervised live audit targets two model decisions. Live repair additionally allows up to eight coding requests. The one-request CLI flag is a turn cap. Verify provider transport retry limits separately before any unattended use.
+The model budget for the reference watch is zero. A supervised live audit targets two model decisions. Live repair additionally allows up to two coding requests. The worker may edit the file and still reach the limit before returning a final response. An incomplete receipt always blocks acceptance. The one-request CLI flag is a turn cap. Verify provider transport retry limits separately before any unattended use.
 
 ## Debug by evidence
 

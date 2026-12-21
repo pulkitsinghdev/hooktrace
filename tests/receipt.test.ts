@@ -1,18 +1,35 @@
-import {it,expect,describe} from 'vitest'
-import {exercise} from '../src/scenarios.ts'
+import {it,expect,describe,beforeAll,afterAll} from 'vitest'
+import {workflow} from '../src/workflow.ts'
+import {create,folder,history,read,stages,type Meta} from '../src/store.ts'
+import {rmSync} from 'node:fs'
+import {z} from 'zod'
 import {confirmed,grade,names} from '../src/policy.mjs'
-import {write as baseline} from '../fixtures/red.ts'
-import {write as fixed} from '../sample/write.ts'
 import {rows} from '../src/roles.ts'
 
 describe('SQLite credits over real loopback HTTP',()=>{
+ let job:Meta
+ beforeAll(async()=>{
+   job=create('watch','offline-regression')
+   await workflow(job)
+ },180000)
+ afterAll(()=>{if(job)rmSync(folder(job.id),{recursive:true,force:true})})
+ it('persists ordered tool results and never repeats a finished workflow',async()=>{
+   expect(read(job.id,'checkpoint')).toMatchObject({phase:'finished'})
+   expect(read(job.id,'report')).toMatchObject({decision:'reference only',remaining:[],recoveries:0})
+   expect(read(job.id,'worker')).toMatchObject({kind:'reference',ok:true})
+   expect(read(job.id,'diagnosis-started')).toBeUndefined()
+   const events=history(job.id)
+   expect(events.filter(e=>e.event==='started').map(e=>e.detail)).toEqual(stages)
+   await workflow(job)
+   expect(history(job.id)).toEqual(events)
+ })
  it('measures duplicate credits on the red fixture',async()=>{
-   const before=rows.parse(await exercise(baseline))
+   const before=rows.parse(read(job.id,'scenarios'))
    expect(confirmed(before)).toBe(true)
    expect(before.filter(x=>!x.pass).map(x=>x.name)).toEqual(['Sequential','Concurrent','Crash and retry'])
  },90000)
  it('preserves independent IDs, raw bytes, freshness and crash safety',async()=>{
-   const results=rows.parse(await exercise(fixed))
+   const results=z.object({after:rows,passed:z.literal(true)}).parse(read(job.id,'verify')).after
    expect(results.map(r=>r.name)).toEqual(names)
    expect(results.map(r=>r.effects)).toEqual([1,1,0,1,0,0,1,2])
    expect(results.map(r=>r.codes)).toEqual([[204,204],Array(8).fill(204),[401],[204],[401],[401],[0,204],[204,204]])

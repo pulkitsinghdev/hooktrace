@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {createHash} from 'node:crypto'
 import {z} from 'zod'
-import {save} from './store.ts'
+import {read,save} from './store.ts'
 
 export function git(args:string[],cwd=process.cwd()){
  return execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:15000}).trim()
@@ -82,8 +82,13 @@ export function runWorker(id:string,live:boolean){
  git(['-c','user.name=HookTrace','-c','user.email=local@example.invalid','-c','commit.gpgsign=false','commit','-qm','Controlled baseline'],cwd)
  const base=git(['rev-parse','HEAD'],cwd)
  save(id,'workspace',{cwd,base})
- const result=spawnSync('tirion',['--prompt',brief,'--mode','build','--format','result-json',
-   '--build-provider-profile',profile,'--build-base-model',model,'--max-model-requests','8',
+ const spec=z.object({answer:z.strictObject({decision:z.literal('ignore-id-conflict'),reason:z.literal('retry-overcredit-distinct-preserved')})}).parse(read(id,'remediation'))
+ const task=[brief,'Omega repair specification: '+JSON.stringify(spec.answer),
+   'Complete current write.ts from the isolated checkout:',source(file).trim(),
+   'Use apply_patch now against the exact line above. The patch reads and checks the file. No separate read or exploration. Then finish with one short sentence.'].join('\n')
+ save(id,'repair-task',{spec:spec.answer,digest:hash(task),input:hash(source(file))})
+ const result=spawnSync('tirion',['--prompt',task,'--mode','build','--format','result-json',
+   '--build-provider-profile',profile,'--build-base-model',model,'--max-model-requests','2',
    '--access','workspace','--no-subagents','--no-memory-auto-save',
    '--prompt-permission-mode','fail-on-ask','--shell-sandbox','required'],
    {cwd,env,shell:false,stdio:['ignore','pipe','ignore'],timeout:240000,windowsHide:true,encoding:'utf8',maxBuffer:1024*1024})

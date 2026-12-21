@@ -73,3 +73,11 @@ Start only after a clean local commit, successful demo and recovery, and review 
 - [Demo](docs/DEMO.md) gives a three-minute recording plan.
 
 The single-provider SQLite effect is the only supported contract. This does not guarantee exactly-once delivery, payment processing, email delivery, malicious repository safety or hosted reliability. No provider endpoints are contacted by the sample tests.
+
+## Contributors and toolchain
+
+The project owner is [pulkitsinghdev](https://github.com/pulkitsinghdev). Codex generated the initial 45-file implementation and reference. Tirion authored the checkpoint correction, worker guards, provider bridge, agent definitions, handoff and focused tests. Astra coordinated verification, added budget and dispatch safeguards, updated the test tooling and prepared the release. The main-tool eligibility decision belongs to the organizers.
+
+Omega orchestrates the workflow. Tirion uses the ChatGPT subscription for the supervised model calls. The app uses Node.js, TypeScript, Express, Svix, SQLite, Zod, React, Lucide, Tailwind CSS and Vite. Git, npm, Vitest, V8 coverage, ESLint and GitHub Actions provide verification. The quality gate requires an actual SonarQube Cloud analysis.
+
+The [evidence summary](runs/README.md) separates a completed audit, the earlier successful worker job and a later combined run that stopped at the model limit. No unattended qualification is claimed.
