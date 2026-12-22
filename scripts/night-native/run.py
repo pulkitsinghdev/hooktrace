@@ -188,8 +188,8 @@ def main():
     folder.mkdir(mode=0o700)
     boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     durable(folder / "start.json", dict(revision=revision, mode=mode, started=utc(), linux_boot_id=boot))
-    pre, _ = command(folder / "preflight.log", "preflight")
-    require(pre == 0, "Non-generative preflight failed")
+    pre, pretext = command(folder / "preflight.log", "preflight")
+    require(pre == 0, f"Non-generative preflight failed (child exit={pre}, output_bytes={len(pretext.encode())})")
     if mode == "smoke":
         healthy = audit(folder, "healthy", revision, "healthy")
         faulty = audit(folder, "faulty", revision, "faulty")
