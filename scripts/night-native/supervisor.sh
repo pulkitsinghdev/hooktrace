@@ -56,6 +56,7 @@ sudo /usr/bin/systemd-run --unit=hooktrace-local-audit --collect --wait --pipe \
   -p 'SystemCallArchitectures=native' \
   -p 'RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK' \
   -p 'SystemCallFilter=~io_uring_setup io_uring_enter io_uring_register' \
+  -p 'SystemCallErrorNumber=EPERM' \
   /usr/sbin/ip netns exec hooktrace-audit /usr/bin/bwrap \
   --die-with-parent --unshare-pid --unshare-ipc --unshare-uts \
   --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/sbin /sbin \
