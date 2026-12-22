@@ -44,10 +44,11 @@ def durable(path, record):
 
 
 def command(log, *args):
-    # Direct Node invocation retains SIGKILL status for the recovery drill.
+    # Node 22.18+ loads erasable TypeScript natively. The tsx compiler helper
+    # keeps Unix sockets open, which the descriptor boundary correctly rejects.
     with log.open("xb") as out:
         p = subprocess.Popen(
-            ["node", "--import", "tsx", "src/local-audit.ts", *args],
+            ["node", "src/local-audit.ts", *args],
             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
         )
         try:

@@ -37,6 +37,13 @@ class GateTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 m.check_clock(m.DEADLINE, m.DEADLINE)
 
+    def test_native_typescript_without_compiler_ipc(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(m.subprocess, "Popen") as start:
+            start.return_value.wait.return_value = 0
+            self.assertEqual(m.command(Path(folder) / "preflight.log", "preflight"), (0, ""))
+            self.assertEqual(start.call_args.args[0], ["node", "src/local-audit.ts", "preflight"])
+            self.assertEqual(start.call_args.kwargs["stdin"], m.subprocess.DEVNULL)
+
     def test_no_overwrite(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "record.json"
