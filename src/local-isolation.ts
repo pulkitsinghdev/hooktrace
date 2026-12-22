@@ -57,7 +57,7 @@ function mountBoundary() {
     // bwrap with a PTY exposes just the unit's existing console, never a new host interface.
     if (m.at === '/dev/console' && m.fs === 'devpts' && statSync(m.at).isCharacterDevice()) continue
     if (m.at.startsWith('/proc/') && ['proc','tmpfs'].includes(m.fs)) continue
-    fail('unexpected mount in audit sandbox')
+    fail('unexpected mount in audit sandbox: '+m.at+' [fs='+m.fs+', opts='+m.opts.join(',')+']')
   }
   if (!entries.some(m=>m.at === '/audit/models' && m.opts.includes('ro'))) fail('preinstalled model store must be mounted read-only')
   if (!entries.some(m=>m.at === '/usr' && m.opts.includes('ro')) || existsSync('/init') || existsSync('/mnt/c') ||
