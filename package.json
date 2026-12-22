@@ -22,7 +22,11 @@
     "dashboard": "node --import tsx src/api.ts",
     "dev": "vite",
     "gate": "node --import tsx src/job.ts review",
-    "coverage": "vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text --coverage.include=\"{src,sample,web,fixtures,scripts}/**/*.{ts,tsx,js,mjs}\" --coverage.include=\"vite.config.ts\" --coverage.include=\"eslint.config.js\""
+    "coverage": "vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text --coverage.include=\"{src,sample,web,fixtures,scripts}/**/*.{ts,tsx,js,mjs}\" --coverage.include=\"vite.config.ts\" --coverage.include=\"eslint.config.js\"",
+    "local:preflight": "node --import tsx src/local-audit.ts preflight",
+    "local:audit": "node --import tsx src/local-audit.ts audit",
+    "local:resume": "node --import tsx src/local-audit.ts resume",
+    "local:drill": "node --import tsx src/local-audit.ts drill"
   },
   "dependencies": {
     "@future-agi/omega-core": "^1.7.0",
