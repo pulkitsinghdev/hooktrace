@@ -51,7 +51,10 @@ sudo /usr/sbin/ip -n hooktrace-audit link set dev lo up
 sudo /usr/sbin/ip -n hooktrace-audit -brief link   # exactly lo
 sudo /usr/sbin/ip -n hooktrace-audit route        # empty
 
+# Only the service sees this non-recursive read-only bind. Do not import
+# WSL driver, module, GPU or other host submounts through bwrap's /usr bind.
 sudo /usr/bin/systemd-run --unit=hooktrace-local-audit --collect --wait --pipe \
+  -p 'BindReadOnlyPaths=/usr:/usr:norbind' \
   -p 'RuntimeMaxSec=7h' \
   -p 'SystemCallArchitectures=native' \
   -p 'RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK' \

@@ -11,7 +11,7 @@ import {assertTransport,parseResult,transportReason} from '../src/worker.ts'
 import {runLocalOmega,type LocalOmegaCheckpoint,type LocalAsk} from '../src/local-omega.ts'
 import {localArgs,parseLocalResult,createLocalWitness,checkWireReply,localTurnReceiptSchema} from '../src/local-tirion.ts'
 import {journalDigest,journalRole,journalSnapshot,journalHasJob,readJournalSnapshot} from '../src/local-journal.ts'
-import {assertLocalKernelState,localChildEnv} from '../src/local-isolation.ts'
+import {assertAuditUsrMounts,assertLocalKernelState,localChildEnv} from '../src/local-isolation.ts'
 import {localModels,verifyInstalledTag} from '../src/local-model.ts'
 
 import {exercise} from '../src/scenarios.ts'
@@ -252,6 +252,15 @@ const dev='Inter-|   Receive                                                |  T
 const routes='Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n'
 
 describe('local execution boundary with synthetic kernel and Ollama metadata',()=>{
+ it('accepts only the plain read-only /usr view, never a nested WSL mount',()=>{
+  const root={at:'/usr',fs:'ext4',opts:['ro','nosuid','nodev']}
+  const drivers={at:'/usr/lib/wsl/drivers',fs:'9p',opts:['ro','nosuid','nodev','noatime']}
+  expect(()=>assertAuditUsrMounts([root])).not.toThrow()
+  for(const entries of [[],[root,root],[{...root,opts:['rw']}],[{...root,fs:'9p'}],
+    [root,drivers],[root,{...drivers,opts:['rw']}],[root,{...drivers,at:'/usr/other'}],
+    [root,{...drivers,fs:'tmpfs'}],[root,{...drivers,at:'/usr/lib/wsl/lib',fs:'overlay'}]])
+    expect(()=>assertAuditUsrMounts(entries)).toThrow('Local audit blocked')
+ })
  it('permits only a non-root, loopback-only, no-new-privileges environment',()=>{
   expect(()=>assertLocalKernelState('linux',status,dev,routes)).not.toThrow()
   const bad= [

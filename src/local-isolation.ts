@@ -39,12 +39,23 @@ const same = (a: string, b: string) => {
   const x = statSync(a, {bigint:true}), y = statSync(b, {bigint:true})
   return x.dev === y.dev && x.ino === y.ino
 }
+export function assertAuditUsrMounts(entries: {at:string,fs:string,opts:string[]}[]) {
+  const roots=entries.filter(m=>m.at==='/usr')
+  if(roots.length!==1 || roots[0].fs!=='ext4' || !roots[0].opts.includes('ro') || roots[0].opts.includes('rw'))
+    fail('expected one read-only ext4 /usr mount')
+  const nested=entries.find(m=>m.at.startsWith('/usr/'))
+  if(nested) fail('unexpected mount in audit sandbox: '+nested.at+' [fs='+nested.fs+', opts='+nested.opts.join(',')+']')
+}
 function mountBoundary() {
   const entries = read('/proc/self/mountinfo').trim().split('\n').map(line => {
     const [left, right] = line.split(' - ')
     if (!right) fail('unreadable mount table')
     const a = left.split(' '); return {at:a[4], opts:a[5].split(','), fs:right.split(' ')[0]}
   })
+  assertAuditUsrMounts(entries)
+  const drivers='/usr/lib/wsl/drivers'
+  if(existsSync(drivers) && (!lstatSync(drivers).isDirectory() || readdirSync(drivers).length))
+    fail('WSL driver path must be absent or empty')
   const has = (at:string, fs:string) => entries.some(x => x.at === at && x.fs === fs)
   if (!has('/', 'tmpfs') || !has('/proc','proc') || !has(namespace,'nsfs') || !same('/proc/self/ns/net', namespace) ||
       !has(supervisorPid,'nsfs') || same('/proc/self/ns/pid',supervisorPid)) {
