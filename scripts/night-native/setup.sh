@@ -48,10 +48,10 @@ ts=$(sha256sum "$work/tirion/tirion"); ts=${ts%% *}
 test "$ts" = '22a1619cc370d24c17693130c14bf692a53ee1a862beb4b0b7d73aa11a35b919'
 # First and only privileged phase. No network, no executable launch, no overwrites.
 # This is a dedicated-guest operator install; do not run with an untrusted local writer.
-sudo /bin/bash -s -- "$work" "$os" "$ts" <<'ROOT'
+sudo /bin/bash -s -- "$work" "$os" "$ts" "$(id -g)" <<'ROOT'
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-w=$1; os=$2; ts=$3
+w=$1; os=$2; ts=$3; operator_gid=$4
 for d in /usr/local/bin /usr/local/lib; do
   test "$(realpath "$d")" = "$d"
   test "$(stat -c %u "$d")" = 0
@@ -63,6 +63,19 @@ install -m0755 "$w/ollama/bin/ollama" /usr/local/bin/ollama
 install -m0755 "$w/tirion/tirion" /usr/local/bin/tirion
 cp -a --no-preserve=ownership "$w/ollama/lib/ollama" /usr/local/lib/ollama
 chmod -R go-w /usr/local/lib/ollama
+# Extraction under umask 077 leaves the CPU runtime root-only. Give only
+# the operator group access to the CPU runner and its libraries.
+cpu=/usr/local/lib/ollama
+test "$(realpath "$cpu")" = "$cpu"
+test -f "$cpu/llama-server" && test ! -L "$cpu/llama-server"
+test "$(stat -c %u "$cpu")" = 0
+test "$(stat -c %u "$cpu/llama-server")" = 0
+test "$operator_gid" -gt 0
+chgrp "$operator_gid" "$cpu" "$cpu/llama-server"
+chmod 0750 "$cpu/llama-server"
+find "$cpu" -maxdepth 1 -type f -user root -name 'lib*.so*' -exec chgrp "$operator_gid" {} + -exec chmod g+r,go-w {} +
+chmod 0750 "$cpu"
+
 printf '%s  %s\n' "$os" /usr/local/bin/ollama "$ts" /usr/local/bin/tirion > /usr/local/lib/hooktrace-native.sha256
 chmod 0444 /usr/local/lib/hooktrace-native.sha256
 sha256sum --strict --check /usr/local/lib/hooktrace-native.sha256
