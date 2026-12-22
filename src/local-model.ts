@@ -99,7 +99,7 @@ const details=z.object({format:z.literal('gguf'),family:z.string(),quantization_
 function verifyDetails(value:unknown,model:LocalModel){
   const d=details.parse(value),pin=localModels[model]
   if(d.family!==pin.family||d.families.length!==1||d.families[0]!==pin.family||
-    (model===defaultLocalModel&&!['1.0B','1B','1000M'].includes(d.parameter_size)))fail('unexpected GGUF architecture or parameter class')
+    (model===defaultLocalModel&&!['999.89M','1.0B','1B','1000M'].includes(d.parameter_size)))fail('unexpected GGUF architecture or parameter class')
 }
 export function verifyInstalledTag(model:LocalModel,value:unknown){
   const pin=localModels[localModelSchema.parse(model)]

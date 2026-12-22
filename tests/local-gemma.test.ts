@@ -76,6 +76,13 @@ describe('pinned Gemma store and installed identity',()=>{
     }
     expect(()=>verifyInstalledTag(gemma,{models:[row,{...row,name:'alias'}]})).toThrow()
   })
+  it('checks the exact pinned 999.89M spelling on both runtime metadata paths',()=>{
+    const liveDetails={...details,parameter_size:'999.89M'}
+    expect(verifyInstalledTag(gemma,{models:[{...row,details:liveDetails}]}).digest).toBe(pin.digest)
+    expect(()=>verifyGemmaShow({...show,details:liveDetails})).not.toThrow()
+    for(const parameter_size of ['999.88M','999.90M','999.89M-cloud','2B'])
+      expect(()=>verifyInstalledTag(gemma,{models:[{...row,details:{...details,parameter_size}}]})).toThrow()
+  })
   it('requires the exact supported native daemon version',()=>{
     expect(verifyOllamaVersion(gemma,{version:'0.40.25'})).toBe('0.40.25')
     for(const version of ['0.40.24','0.40.25-rc0','unknown','0.40.26'])expect(()=>verifyOllamaVersion(gemma,{version})).toThrow()
