@@ -1,5 +1,6 @@
 import {fork} from 'node:child_process'
 import {randomBytes,createHmac} from 'node:crypto'
+import {setTimeout as wait} from 'node:timers/promises'
 import {once} from 'node:events'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -14,7 +15,10 @@ function balance(file:string){
  try{return Number(db.prepare('SELECT coalesce(sum(units),0) AS n FROM credits').get()?.n)}
  finally{db.close()}
 }
-async function measure(name:string,sql:string){
+async function measure(name:string,sql:string,retryDelayMs:number){
+ const started=new Date().toISOString()
+ const deliveries:{at:string,id:string,bytes:number,status:number}[]=[]
+
  const dir=mkdtempSync(join(tmpdir(),'hooktrace-'))
  const file=join(dir,'ledger.sqlite')
  const key=randomBytes(32)
@@ -36,10 +40,14 @@ async function measure(name:string,sql:string){
      async function deliver(id='msg_one'){
        const signature=createHmac('sha256',name==='Invalid signature'?randomBytes(32):key)
          .update(id+'.'+time+'.'+body).digest('base64')
+       const payload=name==='Changed bytes'?body.trim():body
+       const request={at:new Date().toISOString(),id,bytes:Buffer.byteLength(payload),status:0}
+       deliveries.push(request)
        const res=await fetch('http://127.0.0.1:'+port+'/webhook',{method:'POST',redirect:'error',
         headers:{'content-type':'application/json','svix-id':id,'svix-timestamp':time,'svix-signature':'v1,'+signature},
-        body:name==='Changed bytes'?body.trim():body,signal:AbortSignal.timeout(6000)})
+        body:payload,signal:AbortSignal.timeout(6000)})
        await res.text()
+       request.status=res.status
        codes.push(res.status)
        timeline.push(...(res.headers.get('x-trace')??'').split('|'),'HTTP '+res.status)
      }
@@ -58,7 +66,7 @@ async function measure(name:string,sql:string){
        await Promise.all(Array.from({length:8},()=>deliver()))
      }else{
        await deliver()
-       if(name==='Sequential')await deliver()
+       if(name==='Sequential'){await wait(retryDelayMs);await deliver()}
        if(name==='Distinct IDs')await deliver('msg_two')
      }
    }finally{
@@ -67,14 +75,14 @@ async function measure(name:string,sql:string){
    }
  }
  try{
-   if(name==='Crash and retry')await phase(true)
+   if(name==='Crash and retry'){await phase(true);await wait(retryDelayMs)}
    await phase(false)
    const effects=balance(file)
-   return {name,effects,codes,timeline,...grade(name,effects,codes)}
+   return {name,started,ended:new Date().toISOString(),deliveries,effects,codes,timeline,...grade(name,effects,codes)}
  }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
 }
-export async function exercise(sql:string){
+export async function exercise(sql:string,retryDelayMs=0){
  const rows=[]
- for(const name of names)rows.push(await measure(name,sql))
+ for(const name of names)rows.push(await measure(name,sql,retryDelayMs))
  return rows
 }

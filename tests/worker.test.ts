@@ -38,12 +38,12 @@ describe('isolated candidate',()=>{
    writeFileSync(join(cwd,name,'.hidden'),'')
    expect(checkCandidate(cwd,green)).toEqual({reason:'Unexpected file set'})
  })
- it.skipIf(process.platform==='win32').each(['.agents','.tirion','.git'])('rejects linked %s',(name)=>{
+ it.each(['.agents','.tirion','.git'])('rejects linked %s',(name)=>{
    const cwd=fixture()
    const target=join(cwd,'..','empty')
    mkdirSync(target)
    if(name==='.git')rmSync(join(cwd,name),{recursive:true})
-   symlinkSync(target,join(cwd,name),'dir')
+   symlinkSync(target,join(cwd,name),process.platform==='win32'?'junction':'dir')
    expect(checkCandidate(cwd,green)).toEqual({reason:'Unexpected file set'})
  })
 })

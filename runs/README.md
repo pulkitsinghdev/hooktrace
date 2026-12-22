@@ -22,3 +22,15 @@ Four subscription requests used 29,346 input tokens including 17,648 cached, and
 ### Interruption
 
 A separate instrumented demo on 21 December observed two HTTP 204 responses and a single row rising from one to two units. At 19:37:15 the first process was killed while receiving the second response. A different process resumed the same job. At 19:40:47 it exited successfully. Mapping and contract hashes stayed unchanged. Only the interrupted scenario stage repeated. This demo used the reference worker.
+
+## Follow-up on December 22
+
+A supervised follow-up in the same Tirion session read the preserved edit and returned completed with exit 0. The original two-request turn remained incomplete. Omega reused the decisions and reviewed receipt. All eight checks passed. The local gate was pending. A separate deterministic release review found analysis e1ddca5a-fb82-4df6-ad9f-a915d0823c0a on main 481e184d0e206d7a704d205898c7daac9cf5bfda with gate OK. See [CI](https://github.com/pulkitsinghdev/hooktrace/actions/runs/50987956360).
+
+The live overnight attempt lasted 9.188 seconds. The agent held for missing measurements. No six-hour evidence exists. Subsequent private rehearsals injected responses and cannot establish qualification.
+
+## Inspect a local job
+
+Within runs/ID, meta.json identifies mode, revision and start. New runs also capture workspace settings. map.json and contract.json identify the receiver and assumptions. scenarios.json records actual baseline HTTP and independent SQLite observations. plan.json records reproduction. An agent intent is not a receipt. Inspect diagnosis.json and remediation.json for completed decisions and their sessions. approval.json binds human review where enabled. worker.json, candidate.json and verify.json describe the actual worker, candidate when available, regression results and gate. report.json contains the final decision. Export a richer view from Morning report.
+
+Compare checkpoint.json with audit.jsonl. A finished step must have an intent and result. Modern results have a matching seal. An incomplete worker requires review even when a file changed. Reserve files describe authorized ceilings only. Model counts are partial if a receipt is missing. Compare retained and started events after a resume. Reproduce independently with npm run demo and node scripts/process-drill.mjs. Reference and watch jobs make zero model calls.

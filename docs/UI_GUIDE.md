@@ -1,6 +1,6 @@
 # Customize the inspector
 
-Start npm run dashboard after the first build. In a second PowerShell window run npm run dev and open the local Vite URL. The development server proxies /api to the loopback reader. Save a file to see the change.
+Start npm run dashboard after the first build. In a second PowerShell window run npm run dev and open the local Vite URL. The development server proxies /api to the loopback API. Save a file to see the change.
 
 | Change | File and control |
 |---|---|
@@ -39,6 +39,6 @@ The --font stack tries Inter, then Segoe UI. The --mono stack tries Cascadia Cod
 
 The main column caps at 1150px. At 1000px and below, navigation scrolls horizontally and metrics use two columns. At 640px and below, .pair stacks, .line switches to a column, and padding and gaps shrink to 15px and 12px. Edit the mobile overrides as well as :root. Preserve :focus-visible and the reduced-motion rule.
 
-Use web/data.ts for fetching and run selection. Live mode refreshes 3500 milliseconds after each request cycle. VITE_SNAPSHOT=1 selects a single static snapshot. Keep the data source label visible. Never substitute invented run data to fill a missing state.
+Use web/data.ts for fetching and run selection. Live mode refreshes 3000 milliseconds after each request cycle. VITE_SNAPSHOT=1 selects a single static snapshot. Keep the data source label visible. Never substitute invented run data to fill a missing state.
 
-Before recording, check all seven views at 390px, 768px and 1440px. Tab through the navigation, change runs and scenarios, toggle the recovery filter and check long diffs. Confirm loading, empty, unavailable, rejected and pending states. These are manual acceptance checks pending a working frontend.
+Before recording, check all seven views at 390px, 768px and 1440px. Tab through the navigation, change runs and scenarios, toggle the recovery filter and check long diffs. Confirm loading, empty, unavailable, rejected and pending states. These remain manual browser checks.

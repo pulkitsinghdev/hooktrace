@@ -24,3 +24,13 @@ The combined repair reached both live agents and the actual coding worker. The C
 The Windows release checks using the previously installed Vitest 3.2.7 passed 40 policy assertions, types, lint, build and 46 tests with 3 Windows skips. V8 reported 46.73% lines and 77.11% branches over the source, UI, scripts, fixtures and configuration. The earlier 29.64% included private evidence scripts. The runs have different scopes. The child receiver executes outside Vitest instrumentation.
 
 The npm registry reported seven affected test-tool packages. Lockfile resolution moved Vitest and its coverage adapter to 4.1.12. A second online audit found zero reported vulnerabilities across 348 dependencies. Clean CI must validate the updated test runner independently.
+
+## Workspace and verification release · 22 December 2026
+
+The public baseline was 481e184d0e206d7a704d205898c7daac9cf5bfda. Its [second analysis](https://github.com/pulkitsinghdev/hooktrace/actions/runs/50987956360) passed the main gate after a supervised Tirion follow-up. The [chronology](runs/README.md) explains why this does not turn the incomplete first response into a successful one. Verify any later commit against its own Actions and Cloud results.
+
+The release adds configurable sample workspaces, measured per-delivery evidence, bound proposal review, a single-writer lease, checkpoint consistency checks, job control and JSON export. Codex made these changes. Local testing included an actual cancellation and resume, rejection of an incorrect approval, accepted reference comparison, retained earlier stages and report export. A separate operating-system kill interrupted a demo during SQLite work. The replacement runner reused the map and contract with identical hashes. Only scenarios ran twice. All eight final balances and HTTP outcomes passed. These were deterministic runs.
+
+The locked install corrected a stale local test runner. The npm registry advisory audit reported zero vulnerabilities. The offline release tests cover the provider interlock, reservation order, receipt accounting, resume, approval, integration boundaries and server rendering. Windows directory link checks now use junctions.
+
+The installed Tirion build offers a turn limit. The independent underlying provider ceiling remains unverified. The current live launch path is locked. No model calls were made through HookTrace for this release pass and no qualifying six-hour run exists. See [submission readiness](docs/SUBMISSION_READINESS.md).

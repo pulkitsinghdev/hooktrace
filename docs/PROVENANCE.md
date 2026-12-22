@@ -48,3 +48,9 @@ Tirion authored the two Omega agent definitions, the ChatGPT subscription provid
 Astra maintained the test toolchain, added the constrained reason field and dispatch checks, reduced the worker request cap, and expanded offline tests for genuine Omega checkpoint reuse and missing justifications. The isolated SQL change came from Tirion. Astra preserved it in a separate Git reference after the CLI stopped. These changes do not establish which tool qualifies as principal under the event rules.
 
 The following clarification is for organizer review. Codex authored the initial 45-file bundle and reference SQL. Tirion implemented the checkpoint correction, isolation and receipt checks, two Omega agent steps, provider bridge, persisted handoff and focused tests. It also edited the faulty SQL in an isolated checkout. Astra handled coordination, release hardening and independent verification. Does this documented division of work meet your main coding tool requirement?
+
+## Follow-up and final engineering
+
+The same isolated Tirion session later completed a supervised follow-up, reading the changed file. The original incomplete turn remains incomplete. A separate Omega release review checked the matching reference, eight regressions and exact passing public analysis. No new authorship of the original reference is implied.
+
+Codex implemented the final engineering pass, including workspace and dashboard operations, delivery metadata, recovery checks, budget safeguards, reports, tests and documentation. No new model-backed Tirion sessions were used in this pass. The earlier private operator rehearsal used injected outputs. The organizers should assess the main-tool question against this full chronology.

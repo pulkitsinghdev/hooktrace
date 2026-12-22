@@ -8,7 +8,8 @@ A developer chooses the included sample. The only business effect is an incremen
 flowchart TD
   Dev["Developer"] -->|local CLI| Omega["Omega workflow"]
   Dev -->|read| UI["React dashboard"]
-  UI -->|GET only| API["Local evidence API"]
+  UI -->|same origin| API["Loopback API"]
+  API -->|sample process| Omega
   API --> Runs["Run folder"]
   Omega --> Runs
   Omega -->|synthetic requests| App["Express child"]
@@ -67,8 +68,14 @@ stateDiagram-v2
   Checkpointed --> Finished: report saved
 ~~~
 
-Each job has a stable ID. Each role has its own intent and result file. A temporary file is flushed before rename. The latest Omega checkpoint is separate from the timestamped append-only audit. A result wins over an older checkpoint. An interrupted coding operation without a saved result goes to review to avoid spending again. A separate recovery drill kills a workflow process and resumes it. Keep one operator per job. Local files assume a trusted disk and process-level crashes. They do not provide tamper resistance or distributed locking.
+Each job has a stable ID. Each role has its own intent and result file. A temporary file is flushed before rename. The latest Omega checkpoint is separate from the timestamped append-only audit. A result wins over an older checkpoint. An interrupted coding operation without a saved result goes to review to avoid spending again. A separate recovery drill kills a workflow process and resumes it. An exclusive SQLite write transaction holds the job lease until process exit. New job results have separate checksums bound to the operation and ID. The runner checks node order, input identity, intents and saved result hashes before resume. Old records have no retroactive checksum guarantee. Local files assume a trusted disk and process-level crashes. They do not provide tamper resistance or distributed locking.
 
-## Trade-offs and build order
+## Application boundary
 
-Start with a signed, loopback-only Express fixture and explicit red and green assertions. Add the Omega runner, the one-file worker, recovery drill and main-branch gate. Validate locally before starting the sustained regression watch. Finish with the read-only UI and a human-reviewed publication. SQLite and per-job files keep the demo portable. A hosted worker needs persistent storage. Public UI builds must only display a separately reviewed snapshot.
+The catalog in runs/workspaces.json is written under a separate local lease and replaced atomically. Each job snapshots workspace settings. The browser can start or cancel an owned sample, approve a bound comparison or resume an eligible sample. It cannot initiate model traffic or pass a target, command or filesystem path. Starting review is a deliberate pause before worker intent. The proposed change is bound to the measured rows, revision, job, SQL and available remediation. Only a matching single-use approval can release a paused comparison.
+
+The installed Tirion transport is locked. Its documented turn cap cannot prove an independent network attempt limit. The retained bridge reserves one slot for each agent and three for the worker with create-once files. It validates provider, service tier, billing, attempts and a single turn after a response. These are additional checks, never pre-dispatch proof. Interrupted operations with uncertain external effects require reconciliation. A report is assembled on demand from the journal, receipts, stage results, latest checkpoint and explicit unknowns. A finished sample is never a live patch.
+
+## Acceptance
+
+The verifier checks the candidate as data against the reference and hashes it. Eight independently graded receiver cases, type checks, lint and tests precede a Cloud lookup. The reader checks clean main, the exact candidate bytes, the latest analysis revision, analysis time and gate by analysis ID. A missing gate leaves a repair for review. A failed gate or failed checks reject it. No action automatically merges or deploys code.

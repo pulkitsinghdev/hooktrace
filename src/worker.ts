@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {createHash} from 'node:crypto'
 import {z} from 'zod'
-import {read,save} from './store.ts'
+import {claim,read,save} from './store.ts'
 
 export function git(args:string[],cwd=process.cwd()){
  return execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:15000}).trim()
@@ -56,15 +56,50 @@ function filteredEnv(){
  return Object.fromEntries(Object.entries(process.env).filter(([k])=>
    /^(path|home|userprofile|appdata|localappdata|systemroot|temp|tmp|pathext|comspec|lang|windir|homedrive|homepath)$/i.test(k)))
 }
+export const limits={diagnosis:1,remediation:1,worker:3} as const
+type Role=keyof typeof limits
+export function reserve(id:string,role:Role){
+ const order=Object.keys(limits) as Role[]
+ let total=0
+ for(const step of order){
+   total+=limits[step]
+   if(total>5)throw Error('Model budget exceeded')
+   const intent={job:id,role:step,limit:limits[step],total}
+   if(step===role){
+     claim(id,'reserve-'+step,{...intent,at:new Date().toISOString()})
+     return
+   }
+   z.object({job:z.literal(id),role:z.literal(step),limit:z.literal(limits[step]),total:z.literal(total)}).parse(read(id,'reserve-'+step))
+   if(!read(id,step))throw Error('No completed prior decision')
+ }
+ throw Error('Unknown role')
+}
+const request=z.object({sequence:z.int(),attempt:z.literal(1),response_accepted:z.literal(true),
+ settlement:z.literal('settled'),requested_provider:provider,provider_profile:z.literal(profile),served_model:z.literal(model),
+ requested_service_tier:z.literal('standard'),reasoning_effort:z.literal('medium')})
+export function attempts(stdout:string,role:Role){
+ const {usage:{turn}}=z.object({turn_ids:z.array(z.string()).length(1),usage:z.object({turn:z.object({
+   provider_request_attempts:z.int().min(1).max(limits[role]),provider_requests:z.array(request)
+ })})}).parse(JSON.parse(stdout))
+ if(turn.provider_requests.length!==turn.provider_request_attempts||
+    turn.provider_requests.some((row,i)=>row.sequence!==i+1))throw Error('Unverified provider accounting')
+ return turn.provider_request_attempts
+}
+export const transportReason='Live dispatch locked. No independently enforced provider-attempt ceiling is verified.'
+export function assertTransport(){
+ throw Error(transportReason)
+}
 export function askTirion(prompt:string){
+ assertTransport()
  const cwd=mkdtempSync(join(tmpdir(),'hooktrace-triage-'))
  try{
    const result=spawnSync('tirion',['--prompt',prompt,'--mode','build','--format','result-json',
-     '--build-provider-profile',profile,'--build-base-model',model,'--max-model-requests','1',
+     '--build-provider-profile',profile,'--build-base-model',model,'--reasoning-effort','medium','--max-model-requests',String(limits.diagnosis),
      '--access','manual','--deny-tool','*','--no-subagents','--no-memory-auto-save',
      '--prompt-permission-mode','fail-on-ask','--shell-sandbox','required','--timeout','90'],
      {cwd,env:filteredEnv(),shell:false,stdio:['ignore','pipe','ignore'],timeout:100000,windowsHide:true,encoding:'utf8',maxBuffer:1024*1024})
    if(result.error||result.status!==0)throw Error('Triage launch failed')
+   attempts(result.stdout,'diagnosis')
    return result.stdout
  }finally{rmSync(cwd,{recursive:true,force:true})}
 }
@@ -72,6 +107,7 @@ export function runWorker(id:string,live:boolean){
  const red=source('fixtures/red.ts'), green=source('sample/write.ts')
  const change='- '+red.trim()+'\n+ '+green.trim()
  if(!live)return receipt.parse({...empty('reference','Checked-in comparison'),ok:true,digest:hash(green),diff:change})
+ assertTransport()
  const env=filteredEnv()
  execFileSync(process.execPath,['scripts/preflight.mjs','--tirion'],{env,stdio:'ignore'})
  const cwd=mkdtempSync(join(tmpdir(),'hooktrace-repair-'))
@@ -87,17 +123,23 @@ export function runWorker(id:string,live:boolean){
    'Complete current write.ts from the isolated checkout:',source(file).trim(),
    'Use apply_patch now against the exact line above. The patch reads and checks the file. No separate read or exploration. Then finish with one short sentence.'].join('\n')
  save(id,'repair-task',{spec:spec.answer,digest:hash(task),input:hash(source(file))})
+ reserve(id,'worker')
  const result=spawnSync('tirion',['--prompt',task,'--mode','build','--format','result-json',
-   '--build-provider-profile',profile,'--build-base-model',model,'--max-model-requests','2',
+   '--build-provider-profile',profile,'--build-base-model',model,'--reasoning-effort','medium','--max-model-requests',String(limits.worker),'--timeout','220','--allow-tool','read_slice','--allow-tool','apply_patch',
    '--access','workspace','--no-subagents','--no-memory-auto-save',
    '--prompt-permission-mode','fail-on-ask','--shell-sandbox','required'],
    {cwd,env,shell:false,stdio:['ignore','pipe','ignore'],timeout:240000,windowsHide:true,encoding:'utf8',maxBuffer:1024*1024})
  const failure={...empty('tirion','No completed and validated patch'),base,exit:result.status}
  if(result.error||result.status!==0)return failure
  const metadata=parseResult(result.stdout)
- if(!metadata)return failure
+ if(!metadata?.session)return failure
+ const count=attempts(result.stdout,'worker')
  const candidate=checkCandidate(cwd,green)
  if(candidate.reason)return {...failure,reason:candidate.reason}
+ if(git(['rev-parse','HEAD'],cwd)!==base||git(['status','--porcelain'],cwd)!=='M write.ts'||
+   git(['diff','--cached','--name-only'],cwd)||git(['diff','--name-only'],cwd)!=='write.ts')return failure
+ const diff=git(['diff','--no-ext-diff','--no-textconv','--','write.ts'],cwd)
+ save(id,'worker-usage',{attempts:count})
  save(id,'candidate',{text:candidate.text})
- return receipt.parse({...failure,...metadata,ok:true,files:['write.ts'],digest:hash(green),diff:change,reason:'Exact approved source confirmed'})
+ return receipt.parse({...failure,...metadata,ok:true,files:['write.ts'],digest:hash(green),diff,reason:'Exact approved source confirmed'})
 }

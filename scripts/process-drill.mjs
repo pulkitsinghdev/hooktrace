@@ -47,7 +47,7 @@ const retained=['map','contract']
 const before=retained.map(hash)
 assert(existsSync(path('scenarios-started'))&&!existsSync(path('scenarios')))
 assert.deepEqual(read('checkpoint').nextNodeIds,['scenarios'])
-record('active SQLite ledger and pending scenarios observed',{id,previous:before,mode:read('meta').mode})
+record('active SQLite ledger and pending scenarios observed',{id,pid:first.child.pid,previous:before,mode:read('meta').mode})
 assert(first.child.kill('SIGKILL'))
 const [code,signal]=await first.ended
 record('first process exited',{id,code,signal})
@@ -55,7 +55,7 @@ assert(signal==='SIGKILL'||process.platform==='win32'&&code!==0)
 assert(!existsSync(path('scenarios'))&&!existsSync(path('worker-started')))
 const second=launch(['resume',id])
 second.child.stdout.resume()
-record('new process started from checkpoint',{id,next:read('checkpoint').nextNodeIds})
+record('new process started from checkpoint',{id,pid:second.child.pid,next:read('checkpoint').nextNodeIds})
 const [exit]=await second.ended
 record('resumed process exited',{id,exit})
 assert.equal(exit,0)

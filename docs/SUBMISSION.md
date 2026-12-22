@@ -13,19 +13,7 @@ The pre-audit live repair changed the deliberately faulty SQLite write in a disp
 
 ## Submission checklist
 
-- [x] MIT license and README with setup steps, roles, limitations and tool attribution.
-- [x] Check the original Windows evidence and record both successes and failures.
-- [x] Interrupt a real demo process during SQLite activity and verify exactly which stages repeat.
-- [ ] Confirm registration for every participant, personal ownership, timing and main-tool eligibility.
-- [x] Verify the supervised live two-agent handoff and retain the original receipts privately.
-- [x] Observe both agents handing off to the real isolated coding worker in one job.
-- [ ] Obtain a completed worker receipt, regression verdict and matching Cloud result in one accepted workflow. The bounded attempt stopped after the edit.
-- [x] Review the sanitized Git tree and commit author and obtain explicit publication approval.
-- [ ] Authorize GitHub and SonarQube Cloud separately. Create the public project during the event. Use CI-based analysis alone, with the event gate unchanged.
-- [ ] Record the public project URL, analysis ID, exact passing main SHA and gate conditions. Recheck after any final push.
-- [ ] Verify the model budget and schedule. Obtain explicit clearance before the overnight run. Retain one uninterrupted six-hour original log and review a safe copy for publication.
-- [ ] Record real development, active agents and a process interruption. Follow the [demo plan](DEMO.md). Keep the video under three minutes.
-- [ ] Review the feedback below against the actual form and submit the required links by December 23, 2026 at 11:59 PM IST.
+See the [release checklist](SUBMISSION_READINESS.md) for current status and the [recording sequence](DEMO.md). The deadline is December 23, 2026 at 11:59 PM IST.
 
 ## Feedback drafts for owner review
 

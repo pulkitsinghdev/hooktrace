@@ -1,6 +1,10 @@
 # Local development
 
+**Current release** · New live dispatch is locked until a transport can independently enforce the provider budget. Historical live setup and cost guidance below does not enable dispatch. Use the [user guide](USER_GUIDE.md) to run a sample.
+
 Run the checks in README first. Treat setup, authentication, external model use, remote publication, deployment and any paid resource as separate decisions. Stop before each one. Never paste credentials into the chat.
+
+Vitest discovers application tests under tests/. Keep private evidence outside this source directory. Some archived operator rehearsals contain standalone Node programs with a .test.mjs suffix. Automatically importing arbitrary run artifacts as tests would execute them with application privileges. The published coverage scope is unchanged.
 
 ## Record the baseline
 
@@ -22,7 +26,7 @@ Check Get-Command tirion and tirion --help against the [official documentation](
 
 The [contribution audit](PROVENANCE.md) records the original source and subsequent Tirion work. Review the two agent steps in src/triage.ts before running an audit or repair. The offline Vitest fixtures exercise the handoff logic without account access. Each live agent uses a separate CLI session. An interrupted call with a saved intent and no validated receipt requires review.
 
-The model budget for the reference watch is zero. A supervised live audit targets two model decisions. Live repair additionally allows up to two coding requests. The worker may edit the file and still reach the limit before returning a final response. An incomplete receipt always blocks acceptance. The one-request CLI flag is a turn cap. Verify provider transport retry limits separately before any unattended use.
+The model budget for the reference watch is zero. A supervised live audit targets two model decisions. Live repair additionally allows up to three coding requests. The worker may edit the file and still reach the limit before returning a final response. An incomplete receipt always blocks acceptance. The one-request CLI flag is a turn cap. Verify provider transport retry limits separately before any unattended use.
 
 ## Debug by evidence
 

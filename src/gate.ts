@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {git,hash,revision,source,type Receipt} from './worker.ts'
-export const gate=z.object({status:z.enum(['OK','ERROR','pending']),revision:z.string(),analysis:z.string(),reason:z.string()})
+export const gate=z.object({status:z.enum(['OK','ERROR','pending']),project:z.string().optional(),analyzedAt:z.string().optional(),revision:z.string(),analysis:z.string(),reason:z.string()})
 export async function lookup(worker:Receipt){
  const sha=revision()
  function pending(reason:string){return gate.parse({status:'pending',revision:sha,reason,analysis:''})}
@@ -19,9 +19,10 @@ export async function lookup(worker:Receipt){
    }
    const latest=z.object({analyses:z.array(z.object({key:z.string(),revision:z.string(),date:z.string()}))})
     .parse(await request('project_analyses/search?project='+encodeURIComponent(key)+'&branch=main&ps=1')).analyses[0]
-   if(!latest||latest.revision!==sha||!(Date.parse(latest.date)>=Date.parse(worker.at)))return pending('Awaiting matching post-repair main analysis')
+   if(!latest?.key||latest.revision!==sha||!(Date.parse(latest.date)>=Date.parse(worker.at)))return pending('Awaiting matching post-repair main analysis')
    const response=await request('qualitygates/project_status?analysisId='+encodeURIComponent(latest.key))
-   const {projectStatus}=z.object({projectStatus:z.object({status:z.enum(['OK','ERROR'])})}).parse(response)
-   return gate.parse({status:projectStatus.status,revision:sha,analysis:latest.key,reason:'Cloud analysis for clean main'})
+   const {projectStatus}=z.object({projectStatus:z.object({status:z.enum(['OK','ERROR']),ignoredConditions:z.literal(false).optional()})}).parse(response)
+   if(revision()!==sha||git(['status','--porcelain'])||git(['branch','--show-current'])!=='main')return pending('Checkout changed during analysis')
+   return gate.parse({project:key,analyzedAt:latest.date,status:projectStatus.status,revision:sha,analysis:latest.key,reason:'Cloud analysis for clean main'})
  }catch{return pending('Cloud lookup failed or revision data missing')}
 }

@@ -2,10 +2,12 @@ import {agentStep,type AgentSpec,type ModelProvider} from '@future-agi/omega-cor
 import {isDeepStrictEqual} from 'node:util'
 import {z} from 'zod'
 import {claim,read,save,type Meta} from './store.ts'
-import {askTirion,brief,hash,parseResult,sessionId,source} from './worker.ts'
+import {askTirion,brief,hash,parseResult,reserve,sessionId,source} from './worker.ts'
 import {confirmed,grade} from './policy.mjs'
 
-export const rows=z.array(z.object({name:z.string(),effects:z.number().int(),codes:z.array(z.number().int()),timeline:z.array(z.string()),expected:z.number().int(),pass:z.boolean()})).length(8)
+export const rows=z.array(z.object({started:z.iso.datetime().optional(),ended:z.iso.datetime().optional(),
+ deliveries:z.array(z.object({at:z.iso.datetime(),id:z.string(),bytes:z.int().positive(),status:z.int()})).optional(),
+ name:z.string(),effects:z.number().int(),codes:z.array(z.number().int()),timeline:z.array(z.string()),expected:z.number().int(),pass:z.boolean()})).length(8)
 export const contract=z.object({route:z.literal('/webhook'),profile:z.string(),key:z.literal('svix-id'),effect:z.literal('SQLite credit'),expected:z.literal(1),assumptions:z.array(z.string())}).strict()
 export const plan=z.object({confirmed:z.boolean(),brief:z.string()}).strict()
 export function needsTriage(job:Meta){return job.mode==='repair'||job.mode==='audit'}
@@ -48,11 +50,12 @@ function exchange<T>(job:Meta,agent:AgentSpec,target:string,input:object,schema:
    if(saved===undefined)throw Error('Missing or uncertain triage result')
    const started=intent.parse(prior)
    const record=result.parse(saved)
-   if(record.started!==started.started)throw Error('Triage intent mismatch')
+   if(record.started!==started.started||record.completed<record.started||record.started<job.start)throw Error('Triage intent mismatch')
    return record
  }
  const started=intent.parse({job:id,mode:job.mode,source:agent.id,target,digest:hash(prompt),started:new Date().toISOString()})
  claim(id,key,started)
+ reserve(id,agent.id==='diagnosis'?'diagnosis':'remediation')
  const stdout=launch(prompt)
  const native=parseResult(stdout)
  if(!native?.session)throw Error('Unverified Tirion session')
@@ -69,7 +72,7 @@ function review(job:Meta,handoff?:unknown,launch?:(prompt:string)=>string){
  const first=exchange(job,diagnosis,remediation.id,measured,finding)
  if(launch&&handoff!==JSON.stringify(first.answer))throw Error('Invalid diagnosis handoff')
  const second=exchange(job,remediation,'worker',{...measured,...first.answer},choice,launch)
- if(first.session===second.session)throw Error('Reused triage session')
+ if(first.completed>second.started||first.session===second.session)throw Error('Reused triage session')
  return {first,second}
 }
 export function authorized(job:Meta){

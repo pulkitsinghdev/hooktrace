@@ -1,3 +1,4 @@
-import {defineConfig} from 'vite'
+import {defineConfig} from 'vitest/config'
 import tailwindcss from '@tailwindcss/vite'
-export default defineConfig({plugins:[tailwindcss()],server:{host:'127.0.0.1',proxy:{'/api':{target:'http://127.0.0.1:4173',changeOrigin:true}}}})
+// Never discover executable test modules in private run evidence.
+export default defineConfig({test:{dir:'tests'},plugins:[tailwindcss()],server:{host:'127.0.0.1',proxy:{'/api':{target:'http://127.0.0.1:4173',changeOrigin:false}}}})
