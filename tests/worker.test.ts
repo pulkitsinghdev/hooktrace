@@ -2,7 +2,9 @@ import {describe,expect,it,onTestFinished} from 'vitest'
 import {mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {checkCandidate,empty,parseResult,receipt} from '../src/worker.ts'
+import {create,folder,read} from '../src/store.ts'
+import {vi} from 'vitest'
+import {finishWorker,codingExecutable,git,source,checkCandidate,empty,parseResult,receipt} from '../src/worker.ts'
 
 describe('isolated candidate',()=>{
  const green='approved\n'
@@ -73,4 +75,49 @@ describe('Tirion result-json',()=>{
    expect(parse(change)).toBeNull()
  })
  it('rejects malformed output',()=>expect(parseResult('{')).toBeNull())
+})
+
+it('checks the actual isolated Git delta and requires a complete native response',()=>{
+ const {id}=create('repair','unit-test')
+ const dir=mkdtempSync(join(tmpdir(),'hooktrace-receipt-'))
+ onTestFinished(()=>{
+   rmSync(dir,{recursive:true,force:true})
+   rmSync(folder(id),{recursive:true,force:true})
+ })
+ const file=join(dir,'write.ts')
+ git(['init','-q'],dir)
+ writeFileSync(file,source('fixtures/red.ts'))
+ git(['add','write.ts'],dir)
+ git(['-c','user.name=HookTrace','-c','user.email=check@example.invalid','-c','commit.gpgsign=false','commit','-qm','fixture'],dir)
+ const base=git(['rev-parse','HEAD'],dir)
+ const request={sequence:1,attempt:1,response_accepted:true,settlement:'settled',requested_provider:price.provider,
+   provider_profile:price.provider_profile,served_model:price.model,requested_service_tier:'standard',reasoning_effort:'medium'}
+ const stdout=JSON.stringify({...valid,session_id:'sess_test',turn_ids:['test'],usage:{pricing_status:[price],
+   turn:{provider_request_attempts:1,provider_requests:[request]}}})
+ const result={status:0,stdout}
+ expect(finishWorker(id,dir,base,result).ok).toBe(false)
+ writeFileSync(file,source('sample/write.ts'))
+ expect(finishWorker(id,dir,base,{...result,status:1}).ok).toBe(false)
+ expect(finishWorker(id,dir,base,{...result,error:Error('timeout')}).ok).toBe(false)
+ expect(finishWorker(id,dir,base,{...result,stdout:'{}'}).ok).toBe(false)
+ expect(finishWorker(id,dir,'different',result).ok).toBe(false)
+ git(['add','write.ts'],dir)
+ expect(finishWorker(id,dir,base,result).ok).toBe(false)
+ expect(read(id,'candidate')).toBeUndefined()
+ git(['restore','--staged','--','write.ts'],dir)
+ const receipt=finishWorker(id,dir,base,result)
+ expect(receipt).toMatchObject({ok:true,session:'sess_test',files:['write.ts']})
+ expect(receipt.diff).toContain('DO NOTHING')
+ expect(read(id,'worker-usage')).toEqual({attempts:1})
+ expect(read(id,'candidate')).toMatchObject({text:source('sample/write.ts')})
+},30000)
+it('requires a trusted absolute executable file instead of searching the calling directory',()=>{
+ try{
+   for(const path of ['', 'tirion',tmpdir()]){
+     vi.stubEnv('HOOKTRACE_TIRION_PATH',path)
+     expect(()=>codingExecutable()).toThrow()
+   }
+   vi.stubEnv('HOOKTRACE_TIRION_PATH',process.execPath)
+   expect(codingExecutable()).toBe(process.execPath)
+ }finally{vi.unstubAllEnvs()}
 })

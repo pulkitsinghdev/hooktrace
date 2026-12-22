@@ -1,6 +1,7 @@
 import {it,expect,describe,beforeAll,afterAll} from 'vitest'
 import {workflow} from '../src/workflow.ts'
-import {create,folder,history,read,stages,type Meta} from '../src/store.ts'
+import {evidence} from '../src/evidence.ts'
+import {create,folder,history,read,seal,stages,type Meta} from '../src/store.ts'
 import {rmSync} from 'node:fs'
 import {z} from 'zod'
 import {confirmed,grade,names} from '../src/policy.mjs'
@@ -22,6 +23,17 @@ describe('SQLite credits over real loopback HTTP',()=>{
    expect(events.filter(e=>e.event==='started').map(e=>e.detail)).toEqual(stages)
    await workflow(job)
    expect(history(job.id)).toEqual(events)
+ })
+ it('exports the finished job and reports failed checks without changing the original record',()=>{
+   const initial=evidence(job)
+   expect(initial).toMatchObject({state:'Completed',observedAttempts:0,accountingComplete:true,incomplete:[]})
+   const original=read(job.id,'verify') as {gate:object}
+   try{
+     seal(job.id,'verify',{...original,gate:{...original.gate,status:'ERROR'}})
+     expect(evidence(job).state).toBe('Failed')
+     seal(job.id,'verify',{...original,passed:false})
+     expect(evidence(job).state).toBe('Failed')
+   }finally{seal(job.id,'verify',original)}
  })
  it('measures duplicate credits on the red fixture',async()=>{
    const before=rows.parse(read(job.id,'scenarios'))

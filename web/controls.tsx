@@ -14,7 +14,7 @@ function Editor({space,save,pending}:{space:Workspace,save:(data:object)=>void,p
  <label>Workspace name <input name="name" required maxLength={48} defaultValue={create?'':space.name}/></label>
  <label>Sequential and crash retry delay (ms) <input name="delay" required type="number" min={0} max={3000} defaultValue={space.retryDelayMs}/></label>
  <label><input type="checkbox" name="review" defaultChecked={space.review}/> Pause for review before reference comparison</label>
- <div className="actions"><button disabled={pending}>{create?'Create workspace':'Save settings'}</button>
+ <div className="actions"><button type="submit" disabled={pending}>{create?'Create workspace':'Save settings'}</button>
  <button type="button" onClick={()=>toggle(!create)}>{create?'Cancel':'New workspace'}</button>
  {!create&&space.id!=='sample'&&<button type="button" disabled={pending} onClick={()=>{
    if(confirm('Archive this workspace? You can restore it with its entire history.'))save({action:'archive',id:space.id,archived:true})

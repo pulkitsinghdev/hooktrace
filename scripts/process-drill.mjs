@@ -59,7 +59,7 @@ record('new process started from checkpoint',{id,pid:second.child.pid,next:read(
 const [exit]=await second.ended
 record('resumed process exited',{id,exit})
 assert.equal(exit,0)
-const events=readFileSync(join('runs',id,'audit.jsonl'),'utf8').trim().split('\n').map(JSON.parse)
+const events=readFileSync(join('runs',id,'audit.jsonl'),'utf8').trim().split('\n').map(line=>JSON.parse(line))
 const starts=Object.fromEntries(['map','contract','scenarios','plan','worker','verify','report'].map(role=>[role,events.filter(e=>e.event==='started'&&e.detail===role).length]))
 assert.deepEqual(starts,{map:1,contract:1,scenarios:2,plan:1,worker:1,verify:1,report:1})
 assert.deepEqual(retained.map(hash),before)

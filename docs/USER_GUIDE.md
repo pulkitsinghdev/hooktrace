@@ -45,7 +45,7 @@ These actions require a running dashboard job and a resumable state respectively
 
 ## Integrations and troubleshooting
 
-Workspace shows the provider target and whether local Cloud environment variables exist. Authentication is not inferred from a configured profile. Use node scripts/preflight.mjs --tirion to inspect the installed CLI without making a request. New audit and repair jobs stop at the transport interlock. Historical live work required an isolated, sandboxed Tirion installation, profile chatgpt, service openai_codex, gpt-6.3-astra and subscription billing. A missing hard attempt limit blocks live work.
+Workspace shows the provider target and whether local Cloud environment variables exist. Authentication is not inferred from a configured profile. Use node scripts/preflight.mjs --tirion to inspect the installed CLI without making a request. New audit and repair jobs stop at the transport interlock. Historical live work required an isolated, sandboxed Tirion installation, profile chatgpt, service openai_codex, gpt-6.3-astra and subscription billing. The retained adapter also requires HOOKTRACE_TIRION_PATH pointing to the trusted absolute CLI binary. It never uses that setting to bypass the missing hard attempt limit.
 
 A completed trusted repair can be rechecked on clean main with npm run gate -- ID after privately configuring SONAR_PROJECT_KEY and SONAR_TOKEN in that process. The reader requires the exact candidate, revision, a post-receipt analysis and an actual gate. Keep tokens out of files and logs. For a fresh clone with no repair, inspect the Actions link in the README.
 

@@ -13,12 +13,12 @@ const action=z.discriminatedUnion('action',[
  z.strictObject({action:z.literal('approve'),id:z.string().uuid(),digest:z.string().length(64)}),
  z.strictObject({action:z.literal('cancel'),id:z.string().uuid()})
 ])
-export function dashboard(){
+export function dashboard(spawnRunner=spawn){
  const app=express()
  let running:{child:ChildProcess,id:string}|undefined
  function launch(job:Meta){
    const {id}=job
-   const child=spawn(process.execPath,['--import','tsx','src/job.ts','resume',id],{
+   const child=spawnRunner(process.execPath,['--import','tsx','src/job.ts','resume',id],{
      windowsHide:true,stdio:'ignore',timeout:600000,killSignal:'SIGKILL',
      env:Object.fromEntries(Object.entries(process.env).filter(([name])=>/^(PATH|SYSTEMROOT|TEMP|TMP|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|WINDIR|COMSPEC|PATHEXT|LANG)$/i.test(name)))})
    running={child,id}
@@ -34,7 +34,7 @@ export function dashboard(){
    res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
    if(!['127.0.0.1','localhost'].includes(req.hostname))return res.sendStatus(403)
    if(!['HEAD','GET'].includes(req.method)&&(
-     req.method!=='POST'||req.get('origin')!=='http://'+req.get('host')||
+     req.method!=='POST'||req.get('origin')!==req.protocol+'://'+req.get('host')||
      req.get('X-HookTrace')!=='local'||!req.is('application/json')))return res.sendStatus(403)
    next()
  })

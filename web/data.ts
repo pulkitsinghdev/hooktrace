@@ -12,51 +12,72 @@ export type Run={meta:Meta,state?:string,owned?:boolean,canResume?:boolean,requi
  verify?:{after:Row[],passed:boolean,checks:Record<string,boolean>,gate:{project?:string,analyzedAt?:string,status:string,analysis:string,revision:string,reason:string}},
  report?:{decision:string,ended:string,findings:string[],remaining:string[],failedChecks:string[],action:string,limit:string,recoveries:number}}
 const snapshot=import.meta.env.VITE_SNAPSHOT==='1'
-type Settings={spaces:Workspace[],integrations:{transport:string,provider:string,auth:string,cloud:string},running?:string}
-async function request(path:string,data?:object){
+export type Settings={spaces:Workspace[],integrations:{transport:string,provider:string,auth:string,cloud:string},running?:string}
+export async function request(path:string,data?:object){
  const response=await fetch(path,{cache:'no-store',...data?{method:'POST',headers:{'Content-Type':'application/json','X-HookTrace':'local'},body:JSON.stringify(data)}:{}})
  if(!response.ok)throw Error((await response.json()).error??'Evidence unavailable')
  return response.json()
 }
-export function useEvidence(){
- const [jobs,setJobs]=useState<Meta[]>([])
- const [space,setSpace]=useState('sample')
- const [chosen,choose]=useState('')
- const [settings,configure]=useState<Settings>()
- const [run,setRun]=useState<Run>()
- const [state,setState]=useState('Loading evidence…')
- const [error,show]=useState('')
- const [pending,lock]=useState(false)
- const [generation,refresh]=useState(0)
- function open(id:string){setSpace(id);choose('');setRun(undefined);show('')}
- async function perform(path:string,data:object){
-   if(pending)return
-   lock(true);show('')
+export async function readWorkspace(space:string,chosen:string,staticView=snapshot){
+ const one:Run|undefined=staticView?await request('/snapshot.json'):undefined
+ const settings:Settings|undefined=one?undefined:await request('/api/settings')
+ const jobs:Meta[]=one?[one.meta]:(await request('/api/jobs')).filter((j:Meta)=>(j.workspace?.id??'sample')===space)
+ const id=jobs.find(j=>j.id===chosen)?.id??jobs[0]?.id
+ const run:Run|undefined=one??(id?await request('/api/jobs/'+id):undefined)
+ return {settings,jobs,run,state:run?'':'Start a sample to compare eight scenarios with signed deliveries and retries. No credentials needed.'}
+}
+type View={settings?:Settings,jobs:Meta[],run?:Run,state:string,space:string,pending:boolean,error:string}
+export class Inspector{
+ view:View={jobs:[],space:'sample',pending:false,error:'',state:'Loading evidence…'}
+ private chosen=''
+ private generation=0
+ constructor(private readonly notify:(v:View)=>void){}
+ private set(update:Partial<View>){
+   this.view={...this.view,...update}
+   this.notify(this.view)
+ }
+ stop(){this.generation++}
+ async refresh(){
+   const current=++this.generation
+   try{
+     const result=await readWorkspace(this.view.space,this.chosen)
+     if(current===this.generation)this.set(result)
+   }catch{
+     if(current===this.generation)this.set({state:'Evidence unavailable. Check the local API or snapshot.',run:undefined})
+   }
+ }
+ open=async(space:string)=>{
+   this.chosen=''
+   this.set({space,jobs:[],run:undefined,state:'Loading evidence…',error:''})
+   await this.refresh()
+ }
+ choose=async(id:string)=>{
+   this.chosen=id
+   await this.refresh()
+ }
+ perform=async(path:string,data:object)=>{
+   if(this.view.pending)return
+   this.set({pending:true,error:''})
    try{
      const result=await request('/api/'+path,data)
-     if(path==='spaces')open(result.archived?'sample':result.id)
-     else choose(result.id)
-     refresh(n=>n+1)
-   }catch(e){show(e instanceof Error?e.message:'Request failed')}
-   finally{lock(false)}
+     if(path==='spaces')await this.open(result.archived?'sample':result.id)
+     else await this.choose(result.id)
+   }catch(e){this.set({error:e instanceof Error?e.message:'Request failed'})}
+   finally{this.set({pending:false})}
  }
+}
+export function useEvidence(){
+ const [view,update]=useState<View>()
+ const [inspector]=useState(()=>new Inspector(update))
  useEffect(()=>{
    let active=true,timer=0
    async function load(){
-     try{
-       const one:Run|undefined=snapshot?await request('/snapshot.json'):undefined
-       const config:Settings|undefined=one?undefined:await request('/api/settings')
-       const list:Meta[]=one?[one.meta]:(await request('/api/jobs')).filter((j:Meta)=>(j.workspace?.id??'sample')===space)
-       const id=list.find(j=>j.id===chosen)?.id??list[0]?.id
-       const data:Run|undefined=one??(id?await request('/api/jobs/'+id):undefined)
-       if(active){configure(config);setJobs(list);setRun(data);setState(data?'':'Start a sample to compare eight scenarios with signed deliveries and retries. No credentials needed.')}
-     }catch{
-       if(active){setState('Evidence unavailable. Check the local API or snapshot.');setRun(undefined)}
-     }finally{if(active&&!snapshot)timer=window.setTimeout(load,3000)}
+     await inspector.refresh()
+     if(active&&!snapshot)timer=window.setTimeout(load,3000)
    }
    void load()
-   return ()=>{active=false;window.clearTimeout(timer)}
- },[chosen,space,generation])
- return {jobs,run,state,choose,snapshot,space,settings,open,perform,error,pending}
+   return ()=>{active=false;inspector.stop();window.clearTimeout(timer)}
+ },[inspector])
+ return {...view??inspector.view,choose:inspector.choose,open:inspector.open,perform:inspector.perform,snapshot}
 }
 export function clock(at?:string){return at?new Date(at).toLocaleTimeString('en-GB',{hour12:false}):'—'}

@@ -9,7 +9,7 @@ const routes=[
  ['Overview',LayoutDashboard,Overview],['Workspace',GitBranch,Repository],['Scenarios',Route,Scenarios],
  ['Agent activity',Network,Activity],['Repair review',GitPullRequest,Repair],['Recovery & audit',History,Audit],['Morning report',Sunrise,Report]
 ] as const
-function App(){
+export function App(){
  const [index,select]=useState(0)
  const controls=useEvidence()
  const {jobs,run,state,choose,snapshot}=controls
@@ -22,4 +22,4 @@ function App(){
  {!snapshot&&<Controls {...controls} configure={index===1} review={()=>select(4)}/>}
  {state?<section role="status">{state}</section>:run&&<View key={run.meta.id} run={run} controls={controls}/>}</main></div>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+if(typeof document!=='undefined')createRoot(document.getElementById('root')!).render(<App/>)

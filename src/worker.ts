@@ -1,6 +1,6 @@
 import {execFileSync,spawnSync} from 'node:child_process'
 import {writeFileSync,readFileSync,readdirSync,lstatSync,mkdtempSync,rmSync} from 'node:fs'
-import {join} from 'node:path'
+import {isAbsolute,join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {createHash} from 'node:crypto'
 import {z} from 'zod'
@@ -85,6 +85,11 @@ export function attempts(stdout:string,role:Role){
     turn.provider_requests.some((row,i)=>row.sequence!==i+1))throw Error('Unverified provider accounting')
  return turn.provider_request_attempts
 }
+export function codingExecutable(){
+ const binary=process.env.HOOKTRACE_TIRION_PATH
+ if(!binary||!isAbsolute(binary)||!lstatSync(binary).isFile())throw Error('An absolute path to the trusted Tirion executable is required')
+ return binary
+}
 export const transportReason='Live dispatch locked. No independently enforced provider-attempt ceiling is verified.'
 export function assertTransport(){
  throw Error(transportReason)
@@ -93,7 +98,7 @@ export function askTirion(prompt:string){
  assertTransport()
  const cwd=mkdtempSync(join(tmpdir(),'hooktrace-triage-'))
  try{
-   const result=spawnSync('tirion',['--prompt',prompt,'--mode','build','--format','result-json',
+   const result=spawnSync(codingExecutable(),['--prompt',prompt,'--mode','build','--format','result-json',
      '--build-provider-profile',profile,'--build-base-model',model,'--reasoning-effort','medium','--max-model-requests',String(limits.diagnosis),
      '--access','manual','--deny-tool','*','--no-subagents','--no-memory-auto-save',
      '--prompt-permission-mode','fail-on-ask','--shell-sandbox','required','--timeout','90'],
@@ -124,11 +129,17 @@ export function runWorker(id:string,live:boolean){
    'Use apply_patch now against the exact line above. The patch reads and checks the file. No separate read or exploration. Then finish with one short sentence.'].join('\n')
  save(id,'repair-task',{spec:spec.answer,digest:hash(task),input:hash(source(file))})
  reserve(id,'worker')
- const result=spawnSync('tirion',['--prompt',task,'--mode','build','--format','result-json',
+ const result=spawnSync(codingExecutable(),['--prompt',task,'--mode','build','--format','result-json',
    '--build-provider-profile',profile,'--build-base-model',model,'--reasoning-effort','medium','--max-model-requests',String(limits.worker),'--timeout','220','--allow-tool','read_slice','--allow-tool','apply_patch',
    '--access','workspace','--no-subagents','--no-memory-auto-save',
    '--prompt-permission-mode','fail-on-ask','--shell-sandbox','required'],
    {cwd,env,shell:false,stdio:['ignore','pipe','ignore'],timeout:240000,windowsHide:true,encoding:'utf8',maxBuffer:1024*1024})
+ return finishWorker(id,cwd,base,result)
+}
+
+// Independently validate the process result and inspect disk before saving any candidate.
+export function finishWorker(id:string,cwd:string,base:string,result:{status:number|null,error?:Error,stdout:string}){
+ const green=source('sample/write.ts')
  const failure={...empty('tirion','No completed and validated patch'),base,exit:result.status}
  if(result.error||result.status!==0)return failure
  const metadata=parseResult(result.stdout)

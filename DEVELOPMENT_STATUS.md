@@ -34,3 +34,9 @@ The release adds configurable sample workspaces, measured per-delivery evidence,
 The locked install corrected a stale local test runner. The npm registry advisory audit reported zero vulnerabilities. The offline release tests cover the provider interlock, reservation order, receipt accounting, resume, approval, integration boundaries and server rendering. Windows directory link checks now use junctions.
 
 The installed Tirion build offers a turn limit. The independent underlying provider ceiling remains unverified. The current live launch path is locked. No model calls were made through HookTrace for this release pass and no qualifying six-hour run exists. See [submission readiness](docs/SUBMISSION_READINESS.md).
+
+## Quality-gate correction
+
+[Run 51132178026](https://github.com/pulkitsinghdev/hooktrace/actions/runs/51132178026) tested 7d8436d on Linux. Both 71-test passes, policy checks and recovery succeeded. Cloud analysis f653badd-7434-4bb1-bb27-f8394eac2b53 failed reliability, security and new-code coverage (52.6% versus 80%). That result remains part of the release history.
+
+The correction compares the browser origin against the request protocol and host, declares the submit action, requires an absolute Tirion binary path and separates receipt inspection from dispatch. The new client and HTTP tests exercise the persisted workspace catalog, cancellation, review, cross-origin refusal, stale responses, errors and exports. The Git tests inspect an isolated file and use injected CLI results. They do not represent live Tirion work. The [main workflow](https://github.com/pulkitsinghdev/hooktrace/actions/workflows/verify.yml) and Cloud settings are unchanged. Verify the new gate on the exact successor revision.

@@ -4,9 +4,9 @@ import {AgentWorkflowRunner,OmegaRuntime,ProviderRegistry,ToolRegistry,defineWor
 import {expect,it,onTestFinished,vi} from 'vitest'
 import {folder,read,save,type Meta} from '../src/store.ts'
 import {authorized,triage} from '../src/triage.ts'
-import {brief,source} from '../src/worker.ts'
+import {brief,source,empty,parseResult} from '../src/worker.ts'
 import {grade,names} from '../src/policy.mjs'
-import {runStage} from '../src/roles.ts'
+import {runStage,verify,report} from '../src/roles.ts'
 
 const turn={input_tokens:120,cached_input_tokens:35,output_tokens:12,provider_request_attempts:1}
 const price={billing:'subscription',provider_profile:'chatgpt',provider:'openai_codex',model:'gpt-6.3-astra'}
@@ -90,4 +90,30 @@ it('rejects mismatch before launch and omits agents entirely outside explicit mo
  await run(job,launch).catch(()=>undefined)
  expect(launch).not.toHaveBeenCalled()
  expect(read(job.id,'diagnosis-started')).toBeUndefined()
+})
+
+it('requires independent worker identity, file scope and candidate bytes after a validated review',async()=>{
+ const {job}=fixture()
+ job.mode='repair'
+ await run(job,vi.fn().mockReturnValueOnce(yes).mockReturnValueOnce(approve))
+ const worker={...empty('tirion','test'),...parseResult(output({},{session_id:'sess_coding'})),ok:true,exit:0,files:['write.ts']}
+ for(const invalid of [{session:null},{session:'sess_first'},{session:'sess_second'},{files:['write.ts','extra.ts']}]){
+   save(job.id,'worker',{...worker,...invalid})
+   await expect(verify(job)).rejects.toThrow('Unverified worker')
+ }
+ save(job.id,'worker',worker)
+ await expect(verify({...job,mode:'demo'})).rejects.toThrow('Unverified worker')
+ save(job.id,'candidate',{text:'outside approved change'})
+ await expect(verify(job)).rejects.toThrow('Candidate changed')
+ save(job.id,'worker',empty('tirion','timeout'))
+ const result=await verify(job)
+ expect(result).toMatchObject({passed:false,after:[],gate:{status:'pending'}})
+ save(job.id,'verify',result)
+ expect(report(job)).toMatchObject({decision:'rejected',action:'Inspect worker and checks'})
+})
+it('rejects a stale diagnosis even if the answer text matches',async()=>{
+ const {job}=fixture()
+ await run(job,vi.fn().mockReturnValueOnce(yes).mockReturnValueOnce(approve))
+ save(job.id,'diagnosis',{...read(job.id,'diagnosis') as object,completed:'2000-01-01T00:00:00.000Z'})
+ expect(()=>authorized(job)).toThrow('intent mismatch')
 })
