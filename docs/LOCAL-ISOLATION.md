@@ -2,7 +2,7 @@
 
 **Scope.** This is an operator-run recipe for a dedicated Linux x86-64 guest, including a suitably configured WSL2 distro launched from PowerShell. Native Windows, WSL1, the ordinary host network, a desktop Ollama daemon, and a user-supplied “firewall OK” variable are **not supported evidence**. This repository does not install WSL, modify Windows Firewall, download models, or run these privileged commands automatically. These instructions are not a record that somebody ran them.
 
-**What is proven at runtime:** the audit process has the named network namespace; only loopback is present; no outside IPv4 gateway/interface is configured; all five capability sets are empty; UID is nonroot, `NoNewPrivs` and seccomp are active. Its PID namespace differs from the supervisor's pinned PID namespace. Process socket descriptors are checked against the isolated TCP table so changing namespaces cannot leave a usable inherited outside connection. A fresh, allowlisted mount namespace excludes the normal host home, drives, system bus and broker sockets. The model store and installed executables are mounted read-only. A family probe opens and closes *unconnected* descriptors, without sending traffic. The socket inode on `127.0.0.1:11434` must belong to a same-UID, same-net-and-mount-namespace Ollama binary at a trusted immutable path, with no inherited keys/proxies, cloud disabled, and one parallel request / loaded model. The tag digest is matched to the SHA-256 of the actual mounted manifest and the applicable published tag prefix. `GET /api/tags` is non-generative; a positive result corroborates installation and configuration, not a completed model handoff.
+**What is proven at runtime:** the audit process has the named network namespace; only loopback is present; no outside IPv4 gateway/interface is configured; all five capability sets are empty; UID is nonroot, `NoNewPrivs` and seccomp are active. Its PID namespace differs from the supervisor's pinned PID namespace. Process socket descriptors are checked against the isolated TCP table so changing namespaces cannot leave a usable inherited outside connection. A fresh, allowlisted mount namespace excludes the normal host home, drives, system bus and broker sockets. The model store and installed executables are mounted read-only. A family probe opens and closes *unconnected* descriptors, without sending traffic. The socket inode on `127.0.0.1:11434` must belong to a same-UID, same-net-and-mount-namespace Ollama binary at a trusted immutable path, with no inherited keys/proxies, cloud disabled, and one parallel request / loaded model. The exact allowlisted manifest and each referenced config/layer are verified by size and SHA-256 from the mounted store. Ollama must report the same full tag digest and GGUF identity. For Gemma, HookTrace also checks `/api/version` and `/api/show` for the expected release, architecture, parameter class, trained context and Gemma turn markers. These are non-generative checks, not a completed model handoff.
 
 **Trust assumptions.** Use an operator-controlled guest, trusted kernel, root-owned binaries, unmodified dependencies, and dedicated offline input directories. The runner applies a separate Landlock TCP domain to Tirion before every exec, including metadata checks. Only its already-bound witness port may receive Tirion TCP connections; TCP binds and direct connections to port 11434 are denied in that process and its descendants. Linux x86-64 with enabled Landlock network ABI 4 or later is required; runtime failure is a hard stop. This does not replace the namespace and socket policy. No guest root administrator may add networking or a host proxy during the run. Do not bind an account home, writable executable distribution, host socket, Docker daemon, Windows drive, credentials or another user's directory. The seccomp checks observe filter mode and denied socket families; they do not reconstruct or attest the entire installed BPF program. The root-owned service definition must actually enforce the documented system-call/ABI settings. This is not remote attestation, a defense against a malicious kernel, or a quota guarantee for an arbitrary modified Tirion binary. The validator reads only the identified dedicated model daemon's environment and does not print it. Positive on-device verification, including installed CLI compatibility, must happen on the intended machine. A failed check is a stop, not an invitation to disable the check.
 
@@ -34,10 +34,117 @@ for c in node npm tirion ollama ip bwrap setpriv python3 systemd-run; do command
 # Size/metadata only. No daemon, model-generation request, or download.
 test -x /usr/local/bin/ollama && test -x /usr/local/bin/tirion
 test -f /srv/hooktrace/project/package.json
-ls -l /srv/hooktrace/models/manifests/registry.ollama.ai/library/qwen2.5-coder/
+# Run this after copying to the native Linux store (next section).
+cd /srv/hooktrace/project
+npm run local:verify-store -- /srv/hooktrace/gemma-models gemma3:1b
 ```
 
-The default is the local [1.5B Q4_K_M](https://ollama.com/library/qwen2.5-coder:1.5b) (~986 MB download size, **not** a RAM estimate); the only alternative is the explicitly selected [0.5B Q4_K_M](https://ollama.com/library/qwen2.5-coder:0.5b) (~398 MB). No automatic fallback or pull. Inspect owner/provenance of `/usr` binaries, including their interpreters. Model blobs and manifests must be staged offline, complete and readable. The recipe mounts that store read-only and disables model pruning. Do not mount the whole normal `~/.ollama` (can contain credentials).
+### Stage the existing Windows copy to a native Linux store
+
+Use the copy-only PowerShell export in [the smoke guide](LOCAL-AUDIT.md).
+A standard WSL export path starts with `/mnt/c/`; it is used **outside** the
+sandbox for copying only. In a separate dedicated VM, deliver the exported
+directory with your existing offline transfer mechanism and substitute its
+absolute directory path. No source directory, Windows drive or workstation
+home is mounted in the inference sandbox.
+
+[The published Ollama Gemma tag](https://ollama.com/library/gemma3:1b) advertises
+ID prefix `97558784bdc9`. The [registry manifest](https://registry.ollama.ai/v2/library/gemma3/manifests/1b)
+with this prefix hashes to
+`97558784bdc9175075a72655bf360b15da17df6b3b9e5182af9f8c0c8e58ba7c`.
+It contains **one config and four layer references**. The main layer is
+`2f8c3d137f2496dcb4019e17a50f2974b89c1be1a742db3c80cc86f91cafeeef`,
+806,058,400 bytes (768.72 MiB). The files are listed in
+`fixtures/local-model-manifests/gemma3-1b.json`. A sixth unrelated blob
+in the Windows cache is not transferred. If your **manifest itself** contains
+six descriptors or has a different full hash, stop and compare the local
+manifest metadata before any Linux run. Don't edit the manifest or repull
+anything to make it match.
+
+Run as the non-root audit user in the dedicated guest, with an existing
+operator-controlled, root-owned `/srv/hooktrace` and the imported project at
+`/srv/hooktrace/project`. Substitute the verified export path on the first
+line (quote it). This makes a new store; it won't overwrite the previous
+Qwen store or reuse a preexisting Gemma store.
+
+```bash
+(
+set -eu
+E='/mnt/c/replace-with-the-exact-path-printed-by-wslpath'
+D=/srv/hooktrace/gemma-models
+cd /srv/hooktrace/project
+npm run local:verify-store -- "$E" gemma3:1b
+test ! -e "$D"
+test ! -L "$D"
+test "$(realpath /srv/hooktrace)" = /srv/hooktrace
+test "$(stat -c %u /srv/hooktrace)" = 0
+test ! -w /srv/hooktrace
+# Make sure /srv/hooktrace is on the dedicated native Linux disk, not DrvFS.
+findmnt -T /srv/hooktrace -o TARGET,FSTYPE
+# If this is not the intended guest disk, stop before copying.
+case $(findmnt -n -T /srv/hooktrace -o FSTYPE) in ext4|xfs|btrfs) ;; *) echo 'Expected a native guest disk'; exit 1;; esac
+S=$(sudo mktemp -d /srv/hooktrace/.gemma-models.XXXXXXXX)
+sudo install -d -m 0755 "$S/blobs" "$S/manifests-v2" "$S/manifests/registry.ollama.ai/library/gemma3"
+R=manifests/registry.ollama.ai/library/gemma3/1b
+sudo cp --no-dereference -- "$E/$R" "$S/$R"
+# Enumerate only the five known registry objects, not the entire host cache.
+for digest in \
+  76a6b777faea7a8fda1d339bfc81ea919ed429c64ed0d7c1b0617bc14afc76b6 \
+  2f8c3d137f2496dcb4019e17a50f2974b89c1be1a742db3c80cc86f91cafeeef \
+  e0a42594d802e5d31cdc786deb4823edb8adff66094d49de8fffe976d753e348 \
+  dd084c7d92a3c1c14cc09ae77153b903fd2024b64a100a0cc8ec9316063d2dbc \
+  3116c52250752e00dd06b16382e952bd33c34fd79fc4fe3a5d2c77cf7de1b14b
+do
+  sudo cp --no-dereference -- "$E/blobs/sha256-$digest" "$S/blobs/sha256-$digest"
+done
+sudo find "$S" -type f -exec chmod 0444 {} +
+sudo find "$S" -type d -exec chmod 0555 {} +
+npm run local:verify-store -- "$S" gemma3:1b
+sudo mv -nT -- "$S" "$D"
+test ! -e "$S"
+npm run local:verify-store -- "$D" gemma3:1b
+)
+```
+
+Expected last result: exact full manifest digest above, five verified blobs,
+and `inference:false`. A mismatch is a hard stop. Keep any failed staging
+directory for inspection or remove only that new directory yourself.
+The Gemma model is the default. The two previously supported local Qwen
+tags remain explicit opt-ins using separately staged and verified files.
+There is no fallback, remapping, or pull.
+
+### Exact-version evidence and what it doesn't prove
+
+- [Ollama v0.40.25](https://github.com/ollama/ollama/releases/tag/v0.40.25)
+  is the initial Gemma Linux target. Its [tagged server code](https://github.com/ollama/ollama/blob/v0.40.25/server/routes.go)
+  implements the native metadata and chat endpoints. Its
+  [manifest store](https://github.com/ollama/ollama/blob/v0.40.25/manifest/paths.go)
+  uses the manifest hierarchy and `blobs/sha256-<hex>` layout.
+  It checks the v2 store first and can attempt to create `manifests-v2` during
+  reads, so this recipe precreates it empty. HookTrace rejects a nonempty or
+  linked v2 index rather than letting it shadow the verified legacy manifest.
+  Do not copy a prior model metadata cache. Ollama reads GGUF metadata from the
+  verified blob; saving the sidecar cache is best-effort in this release.
+  Preflight requires the guest daemon to report exactly `0.40.25` for Gemma.
+- [Tirion v0.5.0.983](https://github.com/tirioncode/tirion/releases/tag/v0.5.0.983)
+  publishes a Linux x86-64 musl CLI archive. The [native Ollama provider docs](https://www.tirioncode.com/reference/models/local-and-offline/)
+  describe the integration. Windows and Linux builds
+  are separate artifacts. Use the exact version line and independently trusted
+  digest for the Linux binary you actually staged. The release archive's SHA-256
+  is not the executable SHA-256: verify the archive via the release metadata
+  first, then record the executable's hash from that verified archive. Preflight checks provenance
+  inputs, flags, offline doctor and witness-only TCP; it cannot certify that
+  this build emits a compatible Gemma request or a valid result receipt.
+- Gemma 1B is text-only here. The witness refuses nonempty tool definitions,
+  tool/thinking output, template overrides, and a different model. It preserves
+  Tirion's messages, lets Ollama apply the pinned Gemma template, and checks
+  finished assistant text and token counts against the actual headless receipt.
+  If the client requests tools or returns a different receipt shape, the live
+  smoke fails closed. A mismatch is not solved by relaxing validation.
+- Use 16,384 tokens initially, not the model's advertised 32,768 maximum.
+  No exact Linux executable, model load, inference, or real memory behavior
+  was exercised for this handoff. The next milestone is a positive preflight
+  and two actual Tirion responses inside one Omega audit.
 
 ## 2. One isolated session
 
@@ -47,7 +154,7 @@ This **privileged**, temporary setup is for a guest you own. A root supervisor c
 # Guest shell, as the intended unprivileged user; do not run the whole block as root.
 set -eu
 U=$(id -u); G=$(id -g); test "$U" -ne 0
-P=/srv/hooktrace/project; M=/srv/hooktrace/models
+P=/srv/hooktrace/project; M=/srv/hooktrace/gemma-models
 test -d "$P/node_modules" && test -d "$M/blobs"
 test -x /usr/local/bin/tirion && test -x /usr/local/bin/ollama
 test "$(ps -p 1 -o comm= | xargs)" = systemd && test "$(uname -m)" = x86_64
@@ -101,6 +208,7 @@ trap 'kill "$ollama_pid" 2>/dev/null || true' EXIT
 # These are independent trust inputs from the staging record or verified publisher release.
 # Do NOT derive the expected hash/version from whichever executable happens to be on PATH.
 # Replace placeholders before running; if trusted values are unavailable, stop here.
+export HOOKTRACE_LOCAL_MODEL=gemma3:1b
 export HOOKTRACE_TIRION_VERSION='<exact line from verified release, including any tirion prefix>'
 export HOOKTRACE_TIRION_SHA256='<64 lowercase hex characters from verified release>'
 # Run only the read-only preflight first; consult the main guide for audit/resume invocation.

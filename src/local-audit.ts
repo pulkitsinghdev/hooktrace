@@ -11,6 +11,7 @@ import {write as faulty} from '../fixtures/red.ts'
 import {write as healthy} from '../sample/write.ts'
 import {launchLocalTurn,preflightLocalTirion,localModelSchema,localTurnReceiptSchema} from './local-tirion.ts'
 import {journalRole,journalSnapshot,journalDigest,journalHasJob,readJournalSnapshot} from './local-journal.ts'
+import {defaultLocalModel} from './local-model.ts'
 import {runLocalOmega,type LocalAsk,type LocalOmegaCheckpoint} from './local-omega.ts'
 
 const modeSchema=z.enum(['preflight','audit','resume','drill'])
@@ -43,10 +44,10 @@ async function main(){
   const mode=modeSchema.parse(input)
   if(extra.length||(mode==='preflight'&&fixtureArg)||((mode==='audit'||mode==='drill')&&idArg))
     throw Error('Usage: preflight | audit <healthy|faulty> | drill <healthy|faulty> | resume <healthy|faulty> <job-uuid>')
-  const model=localModelSchema.parse(process.env.HOOKTRACE_LOCAL_MODEL??'qwen2.5-coder:1.5b')
+  const model=localModelSchema.parse(process.env.HOOKTRACE_LOCAL_MODEL??defaultLocalModel)
   const host=await preflightLocalTirion(model)
   if(mode==='preflight'){
-    console.log(JSON.stringify({mode,model,modelDigest:host.digest,cliVersion:host.cliVersion,cliSha256:host.cliSha256,inference:false}))
+    console.log(JSON.stringify({mode,model,modelDigest:host.digest,cliVersion:host.cliVersion,cliSha256:host.cliSha256,ollamaVersion:host.ollamaVersion,inference:false}))
     return
   }
   const fixture=fixtures.parse(fixtureArg)
@@ -61,11 +62,11 @@ async function main(){
   let available=freemem()
   const monitor=setInterval(()=>{available=Math.min(available,freemem())},250).unref()
   try{
-    const seed=z.strictObject({fixture:z.literal(fixture),model:z.literal(model),modelDigest:z.literal(host.digest),cliVersion:z.literal(host.cliVersion),cliSha256:z.literal(host.cliSha256),rows})
+    const seed=z.strictObject({fixture:z.literal(fixture),model:z.literal(model),modelDigest:z.literal(host.digest),cliVersion:z.literal(host.cliVersion),cliSha256:z.literal(host.cliSha256),ollamaVersion:z.literal(host.ollamaVersion),rows})
     const capture=mode==='resume'
       ? readJournalSnapshot(dir,jobId,base,'measurements',value=>seed.parse(value))
       : await journalSnapshot(dir,jobId,base,'measurements',async()=>seed.parse({
-        fixture,model,modelDigest:host.digest,cliVersion:host.cliVersion,cliSha256:host.cliSha256,rows:await exercise(fixture==='healthy'?healthy:faulty),
+        fixture,model,modelDigest:host.digest,cliVersion:host.cliVersion,cliSha256:host.cliSha256,ollamaVersion:host.ollamaVersion,rows:await exercise(fixture==='healthy'?healthy:faulty),
       }),value=>seed.parse(value))
     if(!capture)throw Error('Original measurement snapshot is missing; refusing to recapture on resume')
     const measurementDigest=journalDigest(capture.rows)
@@ -73,14 +74,14 @@ async function main(){
     const exchange=(live:boolean):LocalAsk=>async(role,prompt)=>{
       if(role==='remediation'&&!first)throw Error('Missing validated diagnosis receipt')
       const result=await journalRole({directory:dir,jobId,revision:base,role,prompt,model,
-        transport:'tirion-local-ollama:'+host.digest+':'+host.cliSha256,measurementDigest,
+        transport:'tirion-local-ollama:'+host.digest+':'+host.cliSha256+':'+host.ollamaVersion,measurementDigest,
         priorReceiptDigest:role==='remediation'?first?.digest:undefined},
       async()=>{
         if(!live)throw Error('Checkpoint lacks an existing native receipt; refusing to redispatch')
         return launchLocalTurn({role,prompt,model})
       },value=>{
         const receipt=localTurnReceiptSchema.parse(value)
-        if(receipt.model!==model||receipt.modelDigest!==host.digest||receipt.cliVersion!==host.cliVersion||receipt.cliSha256!==host.cliSha256||
+        if(receipt.model!==model||receipt.modelDigest!==host.digest||receipt.cliVersion!==host.cliVersion||receipt.ollamaVersion!==host.ollamaVersion||receipt.cliSha256!==host.cliSha256||
            receipt.promptSha256!==hash(prompt)||receipt.endedAt<receipt.startedAt||
            (role==='remediation'&&first&&(first.session===receipt.session||first.endedAt>receipt.startedAt)))
           throw Error('Local receipt does not match its role, model, or time window')

@@ -9,8 +9,9 @@ import {isAbsolute,join,resolve,dirname} from 'node:path'
 import {z} from 'zod'
 import {assertLocalIsolation,localChildEnv,verifyLocalOllama} from './local-isolation.ts'
 
-export const localModelSchema=z.enum(['qwen2.5-coder:1.5b','qwen2.5-coder:0.5b'])
-export type LocalModel=z.infer<typeof localModelSchema>
+import {defaultLocalModel,localModels,localModelSchema,localContext as contextLimit,localOutput as outputLimit,type LocalModel} from './local-model.ts'
+
+export {localModelSchema,type LocalModel}
 export type LocalRole='diagnosis'|'remediation'
 const sha=(s:string|Buffer)=>createHash('sha256').update(s).digest('hex')
 const hex=z.string().regex(/^[a-f0-9]{64}$/)
@@ -18,7 +19,7 @@ const receiptBase=z.strictObject({session:z.string().regex(/^sess_[A-Za-z0-9_-]{
   provider:z.literal('ollama'),model:localModelSchema,finalText:z.string().trim().min(1).max(512),
   inputTokens:z.int().positive(),outputTokens:z.int().positive(),attempts:z.literal(1),promptSha256:hex,resultSha256:hex})
 export const localTurnReceiptSchema=receiptBase.extend({startedAt:z.iso.datetime(),endedAt:z.iso.datetime(),
-  cliVersion:z.string().trim().min(1).max(160),cliSha256:hex,modelDigest:hex,nativeRequestSha256:hex,nativeResponseSha256:hex})
+  cliVersion:z.string().trim().min(1).max(160),cliSha256:hex,ollamaVersion:z.string().min(1).max(80),modelDigest:hex,nativeRequestSha256:hex,nativeResponseSha256:hex})
   .refine(r=>r.startedAt<=r.endedAt,'Invalid launcher timestamps')
 export type LocalTurnReceipt=z.infer<typeof localTurnReceiptSchema>
 const rawResult=z.object({session_id:receiptBase.shape.session,exit_code:z.literal(0),
@@ -59,7 +60,6 @@ export function localArgs(model:LocalModel):string[]{
 }
 
 const maxBytes=512*1024
-const contextLimit=16384,outputLimit=128
 async function readBounded(stream:AsyncIterable<Uint8Array>,limit=maxBytes):Promise<Buffer>{
   let n=0
   const parts:Buffer[]=[]
@@ -77,7 +77,8 @@ export function checkWireReply(body:Buffer,model:LocalModel){
   for(const [i,c] of chunks.entries()){
     if(c.model!==model||c.done!==(i===chunks.length-1)||c.error)throw Error('Incomplete or unexpected Ollama response')
     const message=object(c.message)
-    if(message.role!=='assistant'||typeof message.content!=='string'||message.tool_calls!==undefined)throw Error('Unexpected Ollama message')
+    if(message.role!=='assistant'||typeof message.content!=='string'||message.tool_calls!==undefined||
+      (model===defaultLocalModel&&message.thinking!==undefined&&message.thinking!==''))throw Error('Unexpected Ollama message')
     finalText+=message.content
   }
   const last=chunks.at(-1)!
@@ -100,6 +101,29 @@ export function createLocalWitness(){
         observed.outputTokens!==r.outputTokens)throw Error('Native Ollama evidence disagrees with Tirion')
     }
   }
+}
+export function prepareNativeChat(body:Record<string,unknown>,model:LocalModel,prompt:string){
+  const pin=localModels[localModelSchema.parse(model)]
+  if(body.model!==model||body.name!==undefined||body.runner!==undefined)throw Error('Wrong model')
+  if(!Array.isArray(body.messages)||!body.messages.length)throw Error('Missing native messages')
+  const messages=body.messages.map(object)
+  const last=messages.at(-1)
+  if(last?.role!=='user'||last.content!==prompt)throw Error('Prompt binding mismatch')
+  if(messages.some(m=>m.images!==undefined))throw Error('Unexpected image payload')
+  const opts=object(body.options??{})
+  if(model===defaultLocalModel){
+    if(body.tools!==undefined&&(!Array.isArray(body.tools)||body.tools.length!==0))throw Error('Gemma smoke requires a tool-free Tirion request')
+    if(body.think!==undefined&&body.think!==false)throw Error('Gemma smoke requires thinking disabled')
+    if(['template','raw','system','context'].some(k=>body[k]!==undefined)||
+      messages.some(m=>!['user','system','assistant'].includes(String(m.role))||
+        typeof m.content!=='string'||m.tool_calls!==undefined||m.tool_name!==undefined||m.thinking!==undefined))
+      throw Error('Unexpected Gemma template override or non-text message')
+    // The CLI may use the catalog maximum. The witness always applies the
+    // smaller documented cap; it never picks a new model or changes the text.
+    if(opts.num_ctx!==undefined&&opts.num_ctx!==contextLimit&&opts.num_ctx!==32768)throw Error('Unexpected Gemma context setting')
+  }else if(opts.num_ctx!==undefined&&opts.num_ctx!==contextLimit)throw Error('Unexpected context setting')
+  return JSON.stringify({...body,model,options:{...opts,num_ctx:contextLimit,num_predict:outputLimit},
+    ...(pin.family==='gemma3'?{think:false}:{})})
 }
 function forward(path:string,method:string,payload:string|undefined,signal:AbortSignal):Promise<IncomingMessage>{
   // Use the numeric destination directly: never use HTTP(S)_PROXY or global
@@ -127,21 +151,16 @@ async function openGate(model:LocalModel,prompt:string|null){
     let payload:string|undefined
     if(isChat||isShow){
       const body=object(JSON.parse(decode(await readBounded(req))))
-      if((body.model??body.name)!==model)throw Error('Wrong model')
       if(isChat){
         if(prompt===null||!armed)throw Error('Native gate is not armed')
         witness.reserve()
-        if(!Array.isArray(body.messages))throw Error('Missing native messages')
-        const messages=body.messages.map(object)
-        const last=messages.at(-1)
-        if(last?.role!=='user'||typeof last.content!=='string'||last.content!==prompt)throw Error('Prompt binding mismatch')
-        if(messages.some(m=>m.images!==undefined))throw Error('Unexpected image payload')
-        // Override generation bounds even if a CLI version sends default or unlimited values.
-        const opts=object(body.options??{})
-        if(opts.num_ctx!==undefined&&opts.num_ctx!==contextLimit)throw Error('Unexpected context setting')
-        body.options={...opts,num_ctx:contextLimit,num_predict:outputLimit}
+        payload=prepareNativeChat(body,model,prompt)
+      }else{
+        if((body.model??body.name)!==model||(body.model!==undefined&&body.model!==model)||
+          (body.name!==undefined&&body.name!==model))throw Error('Wrong model')
+        // Read the exact pinned model, not a runner/system/template override.
+        payload=JSON.stringify({model,verbose:false})
       }
-      payload=JSON.stringify(body)
     }
     if(isChat)nativeRequestSha256=sha(payload!)
     const response=await forward(path!,req.method!,payload,abort.signal)
@@ -252,12 +271,12 @@ function run(bin:string,args:string[],env:NodeJS.ProcessEnv,cwd:string,timeout:n
   })
 }
 async function withLocal<T>(model:LocalModel,prompt:string|null,act:(ctx:{
-  cliVersion:string;cliSha256:string;digest:string;dispatch:()=>Promise<ReturnType<typeof parseLocalResult>&{nativeRequestSha256:string;nativeResponseSha256:string}>
+  cliVersion:string;cliSha256:string;ollamaVersion:string;digest:string;dispatch:()=>Promise<ReturnType<typeof parseLocalResult>&{nativeRequestSha256:string;nativeResponseSha256:string}>
 })=>Promise<T>){
   localModelSchema.parse(model)
   assertLocalIsolation()
   const {bin,expected,cliSha256}=await trustedExecutable()
-  const {digest}=await verifyLocalOllama(model)
+  const {digest,ollamaVersion}=await verifyLocalOllama(model)
   const root=await mkdtemp('/tmp/hooktrace-local-turn-')
   try{
     const home=join(root,'home'),cwd=join(root,'work')
@@ -296,7 +315,7 @@ print('witness-only')
       const line=doc.split(/\r?\n/).find(l=>/\bnetwork\b/i.test(l)&&/\boffline\b/i.test(l)&&/\bloopback only\b/i.test(l)&&/\bok\b/i.test(l))
       if(!line||/\b(not|fail(?:ed)?|warn(?:ing)?|false)\b/i.test(line))throw Error('Tirion doctor did not verify offline/loopback-only operation')
       gate.verifyReadOnly()
-      return await act({cliVersion,cliSha256,digest,dispatch:async()=>{
+      return await act({cliVersion,cliSha256,ollamaVersion,digest,dispatch:async()=>{
         if(prompt===null)throw Error('Preflight cannot dispatch')
         assertLocalIsolation()
         gate.arm()
@@ -308,15 +327,15 @@ print('witness-only')
 }
 // No model generation in this path; the gateway rejects every chat request.
 export async function preflightLocalTirion(model:LocalModel){
-  return withLocal(model,null,async({cliVersion,digest,cliSha256})=>({model,digest,cliVersion,cliSha256}))
+  return withLocal(model,null,async({cliVersion,digest,cliSha256,ollamaVersion})=>({model,digest,cliVersion,cliSha256,ollamaVersion}))
 }
 export async function launchLocalTurn(input:{role:LocalRole,prompt:string,model:LocalModel}):Promise<LocalTurnReceipt>{
   const {role,prompt,model}=input
   if(!['diagnosis','remediation'].includes(role)||typeof prompt!=='string'||!prompt.trim()||
     Buffer.byteLength(prompt)>8192||(prompt.includes(String.fromCharCode(0))||prompt.includes('\r'))||/^[!/@-]/.test(prompt.trimStart()))throw Error('Unsafe local turn input')
-  return withLocal(model,prompt,async({cliVersion,cliSha256,digest,dispatch})=>{
+  return withLocal(model,prompt,async({cliVersion,cliSha256,ollamaVersion,digest,dispatch})=>{
     const startedAt=new Date().toISOString()
     const native=await dispatch()
-    return localTurnReceiptSchema.parse({...native,cliVersion,cliSha256,modelDigest:digest,startedAt,endedAt:new Date().toISOString()})
+    return localTurnReceiptSchema.parse({...native,cliVersion,cliSha256,ollamaVersion,modelDigest:digest,startedAt,endedAt:new Date().toISOString()})
   })
 }

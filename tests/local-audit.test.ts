@@ -11,7 +11,8 @@ import {assertTransport,parseResult,transportReason} from '../src/worker.ts'
 import {runLocalOmega,type LocalOmegaCheckpoint,type LocalAsk} from '../src/local-omega.ts'
 import {localArgs,parseLocalResult,createLocalWitness,checkWireReply,localTurnReceiptSchema} from '../src/local-tirion.ts'
 import {journalDigest,journalRole,journalSnapshot,journalHasJob,readJournalSnapshot} from '../src/local-journal.ts'
-import {assertLocalKernelState,localChildEnv,verifyInstalledTag} from '../src/local-isolation.ts'
+import {assertLocalKernelState,localChildEnv} from '../src/local-isolation.ts'
+import {localModels,verifyInstalledTag} from '../src/local-model.ts'
 
 import {exercise} from '../src/scenarios.ts'
 import {rows as validatedRows} from '../src/triage.ts'
@@ -275,7 +276,7 @@ describe('local execution boundary with synthetic kernel and Ollama metadata',()
   }finally{vi.unstubAllEnvs()}
  })
  it('requires a unique exact locally installed non-cloud quantization and model digest',()=>{
-  const row={name:model,model,digest:'a'.repeat(64),details:{quantization_level:'Q4_K_M'}}
+  const row={name:model,model,digest:localModels[model].digest,details:{format:'gguf',family:'qwen2',families:['qwen2'],parameter_size:'1.5B',quantization_level:'Q4_K_M'}}
   expect(verifyInstalledTag(model,{models:[row]})).toEqual({model,digest:row.digest})
   for(const models of [[row,row],[{...row,digest:'not-a-digest'}],[{...row,details:{quantization_level:'F16'}}],
    [{...row,remote_host:'remote.invalid'}],[{...row,remote_model:'paid'}]]){
@@ -329,7 +330,7 @@ describe('measurement, native Omega, and durable receipt integration',()=>{
    const raw=JSON.stringify({...localOutput(),session_id:'sess_'+role,final_text:finding})
    const base=parseLocalResult(raw,model,text)
    const startedAt=new Date().toISOString()
-   return localTurnReceiptSchema.parse({...base,startedAt,endedAt:new Date().toISOString(),modelDigest,cliSha256,cliVersion,
+   return localTurnReceiptSchema.parse({...base,startedAt,endedAt:new Date().toISOString(),modelDigest,cliSha256,cliVersion,ollamaVersion:'0.40.25',
     nativeRequestSha256:hash(text),nativeResponseSha256:hash(finding)})
   })
   function journalExchange(){

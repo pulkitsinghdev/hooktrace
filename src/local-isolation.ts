@@ -1,18 +1,17 @@
 // Kernel observations, not environment-variable assertions. Never changes the host.
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from 'node:fs'
-import { get } from 'node:http'
-import { createHash } from 'node:crypto'
+import { request } from 'node:http'
 import { spawnSync } from 'node:child_process'
 import { isAbsolute, join, resolve } from 'node:path'
 import { networkInterfaces } from 'node:os'
+import {defaultLocalModel,localContext,localModelSchema,verifyGemmaRuntimeLayout,verifyGemmaShow,verifyInstalledTag,verifyModelStore,verifyOllamaVersion,type LocalModel} from './local-model.ts'
 
 const namespace = '/run/netns/hooktrace-audit'
 const supervisorPid = '/run/netns/hooktrace-supervisor-pid'
 const endpoint = '127.0.0.1:11434'
-const allowed = new Set(['qwen2.5-coder:1.5b', 'qwen2.5-coder:0.5b'])
 const fail = (why: string): never => { throw new Error('Local audit blocked: ' + why) }
 function selected(model: string) {
-  if (!allowed.has(model)) fail('unsupported local model')
+  if (!localModelSchema.safeParse(model).success) fail('unsupported local model')
 }
 const read = (name: string) => readFileSync(name, 'utf8')
 function unprivileged(status: string) {
@@ -133,18 +132,6 @@ export function localChildEnv(home: string, model: string): NodeJS.ProcessEnv {
     NO_COLOR:'1', NO_PROXY:'127.0.0.1,localhost,::1', DO_NOT_TRACK:'1'
   }
 }
-type Installed = {model:string; digest:string}
-export function verifyInstalledTag(model: string, payload: unknown): Installed {
-  selected(model)
-  const tags = (payload as {models?:unknown} | null)?.models
-  if (!Array.isArray(tags)) fail('invalid local model catalog')
-  const matches = (tags as Record<string,unknown>[]).filter(t=>t && t.name===model)
-  if (matches.length!==1) fail('selected local model missing or ambiguous; downloads are disabled')
-  const t=matches[0], detail=t.details as Record<string,unknown>|undefined
-  if (t.model!==model || t.remote_model || t.remote_host || detail?.quantization_level!=='Q4_K_M' ||
-      typeof t.digest!=='string' || !/^[a-f0-9]{64}$/.test(t.digest)) fail('unverified local Q4_K_M catalog entry')
-  return {model,digest:String(t.digest)}
-}
 // Bind ownership of the actual IPv4 listener to the Ollama process in the same private namespace.
 // An arbitrary HTTP "tags" stub or a loopback forwarder is not isolation evidence.
 function daemon(): { pid: string; inode: string } {
@@ -174,34 +161,37 @@ function daemon(): { pid: string; inode: string } {
       'OLLAMA_MAX_LOADED_MODELS','OLLAMA_NOPRUNE','OLLAMA_CONTEXT_LENGTH','OLLAMA_KEEP_ALIVE','OLLAMA_FLASH_ATTENTION','OLLAMA_KV_CACHE_TYPE'])
     if(Object.keys(env).some(k=>!ok.has(k)) || env.OLLAMA_HOST!==endpoint || env.OLLAMA_NO_CLOUD!=='1' ||
        env.OLLAMA_NUM_PARALLEL!=='1' || env.OLLAMA_MAX_LOADED_MODELS!=='1' ||
+       env.OLLAMA_CONTEXT_LENGTH!==String(localContext) || env.OLLAMA_NOPRUNE!=='1' ||
        env.HOME!=='/audit/home/ollama' || env.OLLAMA_MODELS!=='/audit/models') fail('local daemon was not launched with a clean, bounded configuration')
     return {pid,inode}
   }
   return fail('could not establish ownership of the local Ollama listener')
 }
-export async function verifyLocalOllama(model:string):Promise<Installed> {
+function metadata(path:'/api/tags'|'/api/version'|'/api/show',payload?:string):Promise<unknown>{
+  return new Promise((ok,no)=>{
+    const req=request({host:'127.0.0.1',port:11434,path,agent:false,family:4,
+      method:payload?'POST':'GET',headers:{'Content-Type':'application/json','Accept-Encoding':'identity'}},r=>{
+      if(r.statusCode!==200){req.destroy(Error('local Ollama metadata returned non-200: '+path));return}
+      const chunks:Buffer[]=[];let n=0
+      r.on('error',no);r.on('aborted',()=>no(Error('local metadata truncated')))
+      r.on('data',(c:Buffer)=>{n+=c.length;if(n>1024*1024)req.destroy(Error('local metadata too large'));else chunks.push(c)})
+      r.on('end',()=>{try{ok(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks))))}catch{no(Error('local metadata is not JSON'))}})
+    })
+    const timeout=setTimeout(()=>req.destroy(Error('local metadata timed out: '+path)),5000)
+    req.on('error',no);req.on('close',()=>clearTimeout(timeout))
+    req.end(payload)
+  })
+}
+export async function verifyLocalOllama(model:LocalModel){
   selected(model); assertLocalIsolation()
+  if(model===defaultLocalModel)verifyGemmaRuntimeLayout('/audit/models')
+  const identity=await verifyModelStore('/audit/models',model)
   let first:{pid:string;inode:string}
   try {first=daemon()} catch {return fail('cannot verify the local Ollama listener and its isolation')}
-  const payload:unknown=await new Promise((ok,no)=>{
-    const req=get({host:'127.0.0.1',port:11434,path:'/api/tags',agent:false, family:4},r=>{
-      if(r.statusCode!==200){req.destroy(new Error('local model catalog returned non-200'));return}
-      const chunks:Buffer[]=[];let n=0
-      r.on('error',no);r.on('aborted',()=>no(new Error('local catalog truncated')))
-      r.on('data',(c:Buffer)=>{n+=c.length;if(n>1024*1024)req.destroy(new Error('local catalog too large'));else chunks.push(c)})
-      r.on('end',()=>{try{ok(JSON.parse(Buffer.concat(chunks).toString('utf8')))}catch{no(new Error('local catalog is not JSON'))}})
-    })
-    const timeout=setTimeout(()=>req.destroy(new Error('local catalog timed out')),3000)
-    req.on('error',no);req.on('close',()=>clearTimeout(timeout))
-  })
+  const version=verifyOllamaVersion(model,await metadata('/api/version'))
+  verifyInstalledTag(model,await metadata('/api/tags'))
+  if(model===defaultLocalModel)verifyGemmaShow(await metadata('/api/show',JSON.stringify({model,verbose:false})))
   const second=daemon()
   if(first.pid!==second.pid || first.inode!==second.inode) fail('local daemon changed during verification')
-  const tag = verifyInstalledTag(model,payload)
-  const manifest = '/audit/models/manifests/registry.ollama.ai/library/qwen2.5-coder/'+model.split(':')[1]
-  const knownPrefix = model.endsWith(':1.5b') ? 'd7372fd82851' : '4ff64a7f502a'
-  if (!lstatSync(manifest).isFile() || statSync(manifest).size > 1024*1024 ||
-      !tag.digest.startsWith(knownPrefix) || createHash('sha256').update(readFileSync(manifest)).digest('hex')!==tag.digest) {
-    fail('catalog digest does not match the mounted model manifest and published tag prefix')
-  }
-  return tag
+  return {...identity,ollamaVersion:version}
 }
