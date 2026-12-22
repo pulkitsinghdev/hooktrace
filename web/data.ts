@@ -14,7 +14,17 @@ export type Run={meta:Meta,state?:string,owned?:boolean,canResume?:boolean,requi
 const snapshot=import.meta.env.VITE_SNAPSHOT==='1'
 export type Settings={spaces:Workspace[],integrations:{transport:string,provider:string,auth:string,cloud:string},running?:string}
 export async function request(path:string,data?:object){
- const response=await fetch(path,{cache:'no-store',...data?{method:'POST',headers:{'Content-Type':'application/json','X-HookTrace':'local'},body:JSON.stringify(data)}:{}})
+ const options:RequestInit={cache:'no-store',redirect:'error'}
+ if(data)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json','X-HookTrace':'local'},body:JSON.stringify(data)})
+ let response:Response
+ switch(path){
+   case '/api/jobs':response=await fetch('/api/jobs',options);break
+   case '/api/spaces':response=await fetch('/api/spaces',options);break
+   case '/api/settings':response=await fetch('/api/settings',options);break
+   case '/api/evidence':response=await fetch('/api/evidence',options);break
+   case '/snapshot.json':response=await fetch('/snapshot.json',options);break
+   default:throw Error('Unknown dashboard endpoint')
+ }
  if(!response.ok)throw Error((await response.json()).error??'Evidence unavailable')
  return response.json()
 }
@@ -23,7 +33,8 @@ export async function readWorkspace(space:string,chosen:string,staticView=snapsh
  const settings:Settings|undefined=one?undefined:await request('/api/settings')
  const jobs:Meta[]=one?[one.meta]:(await request('/api/jobs')).filter((j:Meta)=>(j.workspace?.id??'sample')===space)
  const id=jobs.find(j=>j.id===chosen)?.id??jobs[0]?.id
- const run:Run|undefined=one??(id?await request('/api/jobs/'+id):undefined)
+ const run:Run|undefined=one??(id?await request('/api/evidence',{id}):undefined)
+ if(run&&run.meta.id!==id)throw Error('Unexpected workflow identity')
  return {settings,jobs,run,state:run?'':'Start a sample to compare eight scenarios with signed deliveries and retries. No credentials needed.'}
 }
 type View={settings?:Settings,jobs:Meta[],run?:Run,state:string,space:string,pending:boolean,error:string}
@@ -59,7 +70,8 @@ export class Inspector{
    if(this.view.pending)return
    this.set({pending:true,error:''})
    try{
-     const result=await request('/api/'+path,data)
+     if(path!=='jobs'&&path!=='spaces')throw Error('Unknown action')
+     const result=await request(path==='jobs'?'/api/jobs':'/api/spaces',data)
      if(path==='spaces')await this.open(result.archived?'sample':result.id)
      else await this.choose(result.id)
    }catch(e){this.set({error:e instanceof Error?e.message:'Request failed'})}

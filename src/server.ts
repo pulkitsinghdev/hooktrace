@@ -42,6 +42,10 @@ export function dashboard(spawnRunner=spawn){
  app.get('/api/settings',(_req,res)=>res.json({spaces:workspaces(),integrations:integrations(),running:running?.id}))
  app.post('/api/spaces',(req,res)=>res.json(updateSpace(req.body)))
  app.get('/api/jobs',(_req,res)=>res.json(list().filter(x=>!['unit-test','offline-regression'].includes(x.revision))))
+ app.post('/api/evidence',(req,res)=>{
+   const {id}=z.strictObject({id:z.string().uuid()}).parse(req.body)
+   res.json(evidence(jobById(id),running?.id===id))
+ })
  app.get(['/api/jobs/:id','/api/jobs/:id/report'],(req,res)=>{
    const id=z.string().uuid().parse(req.params.id)
    const result=evidence(jobById(id),running?.id===id)

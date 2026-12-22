@@ -88,7 +88,8 @@ it('manages sample workspaces through the HTTP service and the dashboard client'
    expect(model.view.run?.approval?.at).toBeTruthy()
    stop()
    await expect(request('/api/jobs',approve)).rejects.toThrow()
-   const report=await request('/api/jobs/'+id+'/report')
+   const report=await (await original(origin+'/api/jobs/'+id+'/report')).json()
+   await expect(request('/api/evidence',{id:'invalid'})).rejects.toThrow()
    expect(report.scenarios).toHaveLength(8)
    expect(report.invocationIntents).toBe(0)
    await model.perform('spaces',{action:'archive',id:space,archived:true})
@@ -127,6 +128,7 @@ it('keeps snapshot reads separate and discards stale requests without hiding fai
  vi.stubGlobal('fetch',send)
  try{
    expect((await readWorkspace('sample','',true)).run).toEqual(sample)
+   await expect(request('unknown')).rejects.toThrow('Unknown dashboard endpoint')
    expect(send).toHaveBeenCalledTimes(1)
    const notify=vi.fn()
    const client=new Inspector(notify)
