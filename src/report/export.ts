@@ -24,8 +24,8 @@ export function markdown(r:Report){
 }
 // One file with no scripts and no external requests. Printing it gives the PDF version.
 export function page(r:Report){
- return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>The Morning After · Private</title><style>
-body{max-width:820px;margin:auto;padding:5%;font:16px/1.6 system-ui;color:#13263a;background:#fffdf4}h1{font:bold 46px/1.1 Georgia}h2{margin-top:2em}li{margin:.4em 0;overflow-wrap:anywhere}details{border-top:1px solid;padding:8px 0}summary{cursor:pointer;font-weight:600}@media print{body{background:#fff;padding:0}details{break-inside:avoid}}</style></head><body>
+ return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>The Morning After · Private</title><style>
+body{max-width:820px;margin:auto;padding:5%;font:16px/1.6 system-ui;color:#1b1a18;background:#f6f5f1}h1{font:400 clamp(2.6rem,9vw,5rem)/.95 Georgia,serif;border-bottom:6px double;padding-bottom:.3em}@media(prefers-color-scheme:dark){body{color:#ece9e1;background:#151514}}h2{margin-top:2em}li{margin:.4em 0;overflow-wrap:anywhere}details{border-top:1px solid;padding:8px 0}summary{cursor:pointer;font-weight:600}@media print{body{background:#fff;color:#000;padding:0}details{break-inside:avoid}}</style></head><body>
 <h1>The Morning After</h1><p>Private report · ${intro(r).map(html).join(' · ')}</p><h2>${html(r.summary.headline)}</h2>${r.summary.sentences.map(s=>'<p>'+html(s.text)+'</p>').join('')}
 ${blocks(r).map(b=>`<details open><summary>${html(b.title)}</summary>${b.rows.length?'<ul>'+b.rows.map(row=>'<li>'+row.map(html).join(' · ')+'</li>').join('')+'</ul>':'<p>'+html(b.empty)+'</p>'}</details>`).join('')}
 <p>SHA-256 of the report sections: <code>${html(r.manifest.report)}</code></p></body></html>`

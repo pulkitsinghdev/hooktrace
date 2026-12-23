@@ -21,7 +21,7 @@ it('presents the real run with its limits and no private identifiers',()=>{
  expect(JSON.stringify(showcase)).not.toMatch(/sess|receipt [a-f0-9]{8}|\/srv|\/home|2026-12/)
 })
 it('renders every public page',()=>{
- for(const [id,title] of links)expect(renderToStaticMarkup(<Public page={id} contact="https://example.com/help"/>)).toContain('<h1>'+title+'</h1>')
+ for(const [id,title] of links)expect(renderToStaticMarkup(<Public page={id} contact="https://example.com/help"/>)).toContain('<h1 tabindex="-1">'+title+'</h1>')
 })
 it('asks for terms and a challenge when registration needs them, and says when it is closed',()=>{
  const show=(c:Config,kind?:'reset')=>renderToStaticMarkup(<Entry config={c} link={kind?{kind,token:'secret-token'}:undefined} invited={false} entered={()=>{}}/>)

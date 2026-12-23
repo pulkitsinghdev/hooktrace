@@ -4,6 +4,8 @@ import {expect,vi} from 'vitest'
 
 // Drives a real screen in a simulated browser. Only the network is replaced.
 Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true})
+// jsdom has no drawing surface. Screens must work without one, so the default here is none.
+if(typeof HTMLCanvasElement!=='undefined')HTMLCanvasElement.prototype.getContext=()=>null
 export type Call={method:string,path:string,body:Record<string,unknown>|undefined}
 export class Refusal{constructor(readonly status:number,readonly body:object|string){}}
 type Reply=unknown|((call:Call)=>unknown)

@@ -30,7 +30,7 @@ export function Overview({run}:Props){
  const n=run.scenarios?.filter(x=>!x.pass).length
  const repairs=run.worker?.kind==='tirion'&&run.worker.session?1:0
  return <>
- <div className="hero"><div><small>SQLite · credit ledger</small><h2>{report?.decision??log.at(-1)?.event??'Starting'}</h2><p>{report?.action??'Waiting for a verified result'}</p></div>
+ <div className="hero-run"><div><small>SQLite · credit ledger</small><h2>{report?.decision??log.at(-1)?.event??'Starting'}</h2><p>{report?.action??'Waiting for a verified result'}</p></div>
  <div><small>SonarQube Cloud</small><Badge value={run.verify?.gate.status}/></div></div>
  <Metrics items={[[report?'Runtime':'Recorded span',seconds+'s'],['Scenarios',run.scenarios?.length??'—'],['Baseline failures',n??'—'],['Recoveries',log.filter(e=>e.event==='resume').length]]}/>
  <Comparison run={run}/>
