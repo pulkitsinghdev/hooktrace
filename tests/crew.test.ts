@@ -1,9 +1,12 @@
 import {describe,expect,it,onTestFinished,vi} from 'vitest'
-import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {join,resolve} from 'node:path'
 import {randomUUID} from 'node:crypto'
-import {crew,project,type Deps} from '../src/crew.ts'
+import {spawnSync} from 'node:child_process'
+import {createRequire} from 'node:module'
+import {pathToFileURL} from 'node:url'
+import {crew,liveDeps,project,type Deps} from '../src/crew.ts'
 import {git} from '../src/worker.ts'
 
 const url='https://github.com/example/hooktrace/pull/9'
@@ -149,5 +152,131 @@ describe('night crew',()=>{
    await expect(crew(id,deps)).resolves.toEqual(first)
    expect(calls()).toEqual(made)
    expect(log().slice(before)).toEqual([expect.objectContaining({step:'workflow',event:'finished'})])
+ })
+ it('never repeats a fix session that started and saved no result',async()=>{
+   const {id,deps,tirion}=fixture()
+   const session=tirion.getMockImplementation()!
+   tirion.mockImplementation((args,options)=>{
+     if(args.includes('workspace'))throw Error('session lost')
+     return session(args,options)
+   })
+   await expect(crew(id,deps)).rejects.toThrow('session lost')
+   await expect(crew(id,deps)).rejects.toThrow('Uncertain fix')
+   expect(tirion).toHaveBeenCalledTimes(2)
+ })
+ it('never repeats a publish that started and saved no result',async()=>{
+   const {id,deps,publish}=fixture()
+   publish.mockImplementation(()=>{throw Error('gh pr failed')})
+   await expect(crew(id,deps)).rejects.toThrow('gh pr failed')
+   await expect(crew(id,deps)).rejects.toThrow('Uncertain publish')
+   expect(publish).toHaveBeenCalledTimes(1)
+ })
+ it('does not review a worktree that changed after the fix',async()=>{
+   const {id,deps,tirion,publish}=fixture()
+   deps.check=(_program,_args,{cwd})=>{writeFileSync(join(cwd,'src','a.ts'),'changed\n');return 0}
+   await expect(crew(id,deps)).rejects.toThrow('Worktree changed after the fix')
+   expect(tirion).toHaveBeenCalledTimes(2)
+   expect(publish).not.toHaveBeenCalled()
+ })
+ it('does not publish a worktree that changed during the review',async()=>{
+   const {id,dir,deps,tirion,publish}=fixture()
+   const session=tirion.getMockImplementation()!
+   tirion.mockImplementation((args,options)=>{
+     if(args[1].startsWith('Review'))writeFileSync(join(dir,'worktree','src','a.ts'),'changed\n')
+     return session(args,options)
+   })
+   await expect(crew(id,deps)).rejects.toThrow('Worktree changed after the fix')
+   expect(publish).not.toHaveBeenCalled()
+ })
+ it.each([[1,'completed'],[0,'failed']])('rejects a fix session with exit %i and outcome %s',async(status,outcome)=>{
+   const {id,deps,tirion,publish,saved}=fixture()
+   const session=tirion.getMockImplementation()!
+   tirion.mockImplementation((args,options)=>{
+     const run=session(args,options)
+     return args.includes('workspace')?{status,stdout:run.stdout.replace('"completed"','"'+outcome+'"')}:run
+   })
+   await expect(crew(id,deps)).rejects.toThrow('Tirion did not complete')
+   expect(saved('fix')).toMatchObject({accepted:false,exit:status,session:'sess_test'})
+   expect(deps.check).not.toHaveBeenCalled()
+   expect(publish).not.toHaveBeenCalled()
+ })
+ it('refuses the answer of an agent run that did not complete',async()=>{
+   const {id,dir,deps,tirion}=fixture()
+   const session=tirion.getMockImplementation()!
+   tirion.mockImplementation((args,options)=>({status:0,stdout:session(args,options).stdout.replace('"completed"','"failed"')}))
+   await expect(crew(id,deps)).rejects.toThrow('Unverified agent result')
+   expect(existsSync(join(dir,'scout.json'))).toBe(false)
+ })
+ // The only open issue is a code smell, which can move neither condition.
+ it.each(['new_coverage','new_reliability_rating'])('refuses a gate failing on %s that no open issue can address',async metricKey=>{
+   const {id,deps,tirion,sonar}=fixture()
+   const answer=sonar.getMockImplementation()!
+   sonar.mockImplementation(async path=>path.startsWith('qualitygates')?
+     {projectStatus:{status:'ERROR',conditions:[{status:'ERROR',metricKey}]}}:answer(path))
+   await expect(crew(id,deps)).rejects.toThrow('No open issue addresses the failing quality gate conditions')
+   expect(tirion).not.toHaveBeenCalled()
+ })
+})
+
+describe('live dependencies',()=>{
+ // Every program on PATH is a fake that records its arguments, so nothing real can run.
+ function live(scripts:Record<string,string>={}){
+   const bin=mkdtempSync(join(tmpdir(),'hooktrace-crew-bin-'))
+   onTestFinished(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();rmSync(bin,{recursive:true,force:true})})
+   for(const [name,body] of Object.entries({tirion:'',git:'',gh:'',...scripts}))
+     writeFileSync(join(bin,name),'#!/bin/sh\nprintf "%s\\n" "$@" >> "$0.args"\n'+body+'\n',{mode:0o700})
+   vi.stubEnv('PATH',bin)
+   vi.stubEnv('HOOKTRACE_TIRION_PATH',join(bin,'tirion'))
+   const args=(name:string)=>existsSync(join(bin,name+'.args'))?readFileSync(join(bin,name+'.args'),'utf8').trimEnd().split('\n'):[]
+   return {bin,args,deps:liveDeps(bin)}
+ }
+ const request=(cwd:string)=>({cwd,branch:'crew/job',title:'A title',body:'A body'})
+
+ it('reports a SonarQube error status',async()=>{
+   const fetch=vi.fn(async()=>new Response('{}',{status:503}))
+   const {deps}=live()
+   vi.stubGlobal('fetch',fetch)
+   await expect(deps.sonar('issues/search')).rejects.toThrow('SonarQube returned 503')
+   expect(fetch).toHaveBeenCalledWith('https://sonarcloud.io/api/issues/search',expect.objectContaining({redirect:'error'}))
+ })
+ it.each([['git','git push failed',false],['gh','gh pr failed',true]])('names only the program and first argument when %s fails',(name,message,reachesGh)=>{
+   const {bin,args,deps}=live({[name]:'echo token-on-stdout; echo token-on-stderr >&2; exit 1'})
+   let error:unknown
+   try{deps.publish(request(bin))}catch(caught){error=caught}
+   expect(error).toEqual(Error(message))
+   expect((error as Error).cause).toBeUndefined()
+   // A failed push must not go on to open a pull request.
+   expect(args('gh').length>0).toBe(reachesGh)
+ })
+ it('pushes the branch, opens the pull request and returns its URL',()=>{
+   const {bin,args,deps}=live({gh:'echo '+url})
+   expect(deps.publish(request(bin))).toBe(url)
+   expect(args('git')).toEqual(['push','origin','refs/heads/crew/job:refs/heads/crew/job'])
+   expect(args('gh')).toEqual(['pr','create','--base','main','--head','crew/job','--title','A title','--body','A body'])
+ })
+ it('passes Tirion arguments and exit status through without a shell',()=>{
+   const {bin,args,deps}=live({tirion:'echo result; exit 3'})
+   const sent=['--prompt','two words; $(exit 1) *']
+   expect(deps.tirion(sent,{cwd:bin,env:{},timeout:10000})).toMatchObject({status:3,stdout:'result\n'})
+   expect(args('tirion')).toEqual(sent)
+ })
+})
+
+describe('command line',()=>{
+ const usage='Error: Usage: npm run crew'
+ it.each([
+   [['--bogus'],usage],[['--drill','now'],usage],[['--resume'],usage],[['--resume',randomUUID(),'--drill'],usage],
+   [['--resume','../escape'],'Invalid UUID'],[['--resume',randomUUID()],'Error: Unknown job']
+ ])('refuses %j before anything starts',(args,message)=>{
+   const cwd=mkdtempSync(join(tmpdir(),'hooktrace-crew-cli-'))
+   onTestFinished(()=>rmSync(cwd,{recursive:true,force:true}))
+   const tsx=pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href
+   const run=spawnSync(process.execPath,['--import',tsx,resolve('src/crew.ts'),...args],
+     {cwd,env:{PATH:process.env.PATH},encoding:'utf8',timeout:20000})
+   expect(run.status).toBe(1)
+   expect(run.stderr).toContain(message)
+   // The job ID is printed only once a job is about to start.
+   expect(run.stdout).toBe('')
+   expect(readdirSync(cwd)).toEqual([])
  })
 })
