@@ -18,6 +18,8 @@
     "resume": "node --import tsx src/job.ts resume",
     "recovery": "node --import tsx src/recovery.ts",
     "night": "node --import tsx src/night.ts",
+    "crew": "node --import tsx src/crew.ts",
+    "crew:resume": "node --import tsx src/crew.ts --resume",
     "build": "vite build",
     "platform": "node --import tsx src/platform/start.ts",
     "dashboard": "node --import tsx src/api.ts",
