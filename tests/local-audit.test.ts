@@ -50,8 +50,8 @@ describe('native Omega agents over a mocked transport',()=>{
   expect(firstPayload).not.toHaveProperty('diagnosis')
   expect(reviewPayload).toMatchObject({measurementDigest:result.measurementDigest,diagnosisDigest:result.diagnosisDigest,
    diagnosis:{finding:'duplicate-credit'},rows:firstPayload.rows})
-  expect(a.split('\n').at(-1)).toBe('Passed: 5 of 8. Failed: Sequential, Concurrent, Crash and retry. Excess credits (count): 9. Answer:')
-  expect(b.split('\n').at(-1)).toBe('Passed: 5 of 8. Failed: Sequential, Concurrent, Crash and retry. Excess credits (count): 9. Finding: duplicate-credit. Answer:')
+  expect(a.split('\n').at(-1)).toBe('Failed: Sequential, Concurrent, Crash and retry. Excess credits: {"count":9}. Answer:')
+  expect(b.split('\n').at(-1)).toBe('Failed: Sequential, Concurrent, Crash and retry. Finding: duplicate-credit. Excess credits: {"count":9}. Answer:')
   expect(firstPayload.rows).toHaveLength(8)
   expect(firstPayload.observations).toEqual({passed:5,failures:['Sequential','Concurrent','Crash and retry'],excessCredits:9})
   expect(reviewPayload.observations).toEqual(firstPayload.observations)
@@ -69,7 +69,7 @@ describe('native Omega agents over a mocked transport',()=>{
     expect(task).not.toHaveProperty('diagnosis')
     return '{"count":0,"finding":"no-fault-observed"}'
    }
-   expect(text.split('\n').at(-1)).toBe('Passed: 8 of 8. Failed: none. Excess credits (count): 0. Finding: no-fault-observed. Answer:')
+   expect(text.split('\n').at(-1)).toBe('Failed: none. Finding: no-fault-observed. Excess credits: {"count":0}. Answer:')
    expect(task.diagnosis.finding).toBe('no-fault-observed')
    return '{"count":0,"decision":"no-change"}'
   })

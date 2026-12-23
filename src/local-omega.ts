@@ -58,9 +58,8 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
   const supported=confirmed(rows)?'duplicate-credit':rows.every(r=>r.pass)?'no-fault-observed':'uncertain'
   // Identical examples for every job. Each role must select its own answer.
   // Never include "supported", the fixture identity or a computed target label.
-  const facts='Passed: '+observations.passed+' of '+rows.length+
-    '. Failed: '+(observations.failures.join(', ')||'none')+
-    '. Excess credits (count): '+observations.excessCredits+'.'
+  const facts='Failed: '+(observations.failures.join(', ')||'none')+'.'
+  const count=' Excess credits: '+JSON.stringify({count:observations.excessCredits})+'. Answer:'
   const examples=[
     'Failed: unexpected failure.',
     'Failed: Sequential, Concurrent, Crash and retry.',
@@ -87,7 +86,7 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
           examples[0]+' Answer: {"count":N,"finding":"uncertain"}',
           examples[1]+' Answer: {"count":N,"finding":"duplicate-credit"}',
           examples[2]+' Answer: {"count":N,"finding":"no-fault-observed"}',
-          'Measured case:',facts+' Answer:',
+          'Measured case:',facts+count,
         ].join('\n')
         const result=answer(await transport('diagnosis',prompt),finding)
         if(result.count!==observations.excessCredits)throw Error('Diagnosis contradicted excess credits')
@@ -103,7 +102,7 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
           examples[0]+' Finding: uncertain. Answer: {"count":N,"decision":"block"}',
           examples[1]+' Finding: duplicate-credit. Answer: {"count":N,"decision":"recommend-idempotency"}',
           examples[2]+' Finding: no-fault-observed. Answer: {"count":N,"decision":"no-change"}',
-          'Measured case:',facts+' Finding: '+state.diagnosis.finding+'. Answer:',
+          'Measured case:',facts+' Finding: '+state.diagnosis.finding+'.'+count,
         ].join('\n')
         const result=answer(await transport('remediation',prompt),decision)
         if(result.count!==observations.excessCredits)throw Error('Review contradicted excess credits')
