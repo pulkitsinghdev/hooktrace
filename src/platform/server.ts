@@ -10,6 +10,9 @@ import {accounts} from './accounts.ts'
 import {membership,name,perform,permitted,uuid} from './actions.ts'
 import {capacity,countEvent,defaults,limiter,type Limits} from './limits.ts'
 import {taskBundle} from './diagnosis.ts'
+import {build,publish,shareText,verify,type Report} from '../report/engine.ts'
+import {markdown,page} from '../report/export.ts'
+import {collect} from '../report/workspace.ts'
 import * as views from './views.ts'
 import type {Options} from './options.ts'
 
@@ -20,7 +23,7 @@ const turnstile='https://challenges.cloudflare.com'
 export function platform(o:Options){
  const app=express(),{db,box,origin}=o,limits:Limits={...defaults,...o.limits},host=new URL(origin).host,dist=o.dist??'dist'
  const secure=origin.startsWith('https:'),room=capacity(db,limits)
- const eventQuota=limiter(90),controlQuota=limiter(90),readQuota=limiter(600),forged=limiter(1000),wake=o.wake??(()=>{})
+ const eventQuota=limiter(90),controlQuota=limiter(90),readQuota=limiter(600),reportQuota=limiter(30),forged=limiter(1000),wake=o.wake??(()=>{})
  const extra=o.captcha?' '+turnstile:''
  const policy=`default-src 'self'; script-src 'self'${extra}; frame-src${extra||" 'none'"}; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`
  const ip=(req:express.Request)=>(o.clientIp&&req.get(o.clientIp))||req.socket.remoteAddress||'unknown'
@@ -127,6 +130,31 @@ export function platform(o:Options){
  read('/jobs/:id',(t,c)=>views.job(t,c.space,id(c.req)))
  read('/incidents',(t,c)=>views.incidents(t,c.space,views.pageQuery.parse(c.req.query)))
  read('/incidents/:id',(t,c)=>views.incident(t,c.space,id(c.req)))
+ // Reports are computed on request from the records in the window. Fixing from and to gives the same report again.
+ const report=async(t:Parameters<typeof membership>[0],c:{space:string,req:express.Request})=>{
+  const q=z.object({from:z.iso.datetime({offset:true}).optional(),to:z.iso.datetime({offset:true}).optional(),hours:z.coerce.number().int().min(1).max(168).default(12)}).parse(c.req.query)
+  const now=new Date((await one(t,'select now() as at'))!.at),to=q.to?new Date(q.to):now,from=q.from?new Date(q.from):new Date(to.getTime()-q.hours*3600000)
+  requireThat(to<=now&&from<to&&to.getTime()-from.getTime()<=7*86400000,422,'Choose a past window of up to seven days','invalid_window')
+  reportQuota(c.space)
+  return build(await collect(t,box,c.space,{from,to},o.accounts==='email'?'cloud-workspace':'local-workspace'))
+ }
+ const parts={summary:(r:Report)=>r.summary,metrics:(r:Report)=>r.metrics,timeline:(r:Report)=>r.timeline,handovers:(r:Report)=>r.record.handovers,evidence:(r:Report)=>r.record.facts,ledger:(r:Report)=>r.ledger,comic:(r:Report)=>r.comic,replay:(r:Report)=>r.record.recoveries,
+  attention:(r:Report)=>r.attention,briefing:(r:Report)=>r.briefing,verification:verify,manifest:(r:Report)=>r.manifest,public:publish}
+ read('/report',report)
+ read('/report/:part',async(t,c)=>{
+  const part=z.enum(Object.keys(parts) as [keyof typeof parts]).parse(c.req.params.part),r=await report(t,c)
+  return {version:1,source:r.record.source,window:r.record.window,[part]:parts[part](r)}
+ })
+ app.get('/workspace/:space/export/:format',async(req,res)=>{
+  const space=uuid.parse(req.params.space),{actor}=res.locals,format=z.enum(['json','markdown','html','public']).parse(req.params.format)
+  const r=await db.tx({space,actor},async t=>{await membership(t,space,actor);return report(t,{space,req})})
+  const file=(name:string,type:string,body:string)=>res.attachment(name).type(type).send(body)
+  if(format==='json')return void file('hooktrace-private.json','application/json',JSON.stringify(r))
+  if(format==='markdown')return void file('hooktrace-private.md','text/markdown',markdown(r))
+  if(format==='html')return void file('hooktrace-private.html','text/html',page(r))
+  const shared=publish(r)
+  file('hooktrace-public.json','application/json',JSON.stringify({...shared,shareText:shareText(shared)}))
+ })
  read('/tasks/:id',(t,c)=>taskBundle(t,c.space,id(c.req)))
  read('/usage',(t,c)=>views.usage(t,c.space,limits))
  read('/metrics',(t,c)=>views.metrics(t,c.space,z.coerce.number().int().min(1).max(720).default(24).parse(c.req.query.hours)))

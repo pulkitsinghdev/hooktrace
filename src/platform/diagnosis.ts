@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {all,hash,one,requireThat,type DB} from './store.ts'
+import {assessCode} from './rules.ts'
 import {causes,suggestions,type Cause} from './causes.ts'
 import {localTurnReceiptSchema} from '../local-receipt.ts'
 import {defaultLocalModel} from '../local-model.ts'
@@ -10,11 +11,8 @@ export type Facts={kind:string,attempts:AttemptFact[],triesAllowed:number,receiv
 export function assess(f:Facts):{cause:Cause,basis:string}{
  const last=f.attempts.at(-1)
  if(!last)return {cause:'insufficient-evidence',basis:'No attempt was recorded.'}
- if(last.error==='ownership_unproven')return {cause:'ownership-lapsed',basis:`Attempt ${last.n} stopped because ownership could not be proved.`}
- if(last.sent===false)return {cause:'receiver-unreachable',basis:`Attempt ${last.n} ended before any data was sent (${last.error??'no detail'}).`}
- if(last.code===408||last.code===429)return {cause:'receiver-throttling',basis:`Attempt ${last.n} received HTTP ${last.code}.`}
- if(last.code&&last.code<500)return {cause:'receiver-rejected',basis:`Attempt ${last.n} received HTTP ${last.code}.`}
- return {cause:'outcome-uncertain',basis:last.code?`Attempt ${last.n} received HTTP ${last.code} after the data was sent.`:`Attempt ${last.n} sent data but has no recorded response.`}
+ const sent=last.sent!==false,cause=assessCode({status:last.code??0,sent,ownership:last.error!=='ownership_unproven'}),n=`Attempt ${last.n} `
+ return {cause,basis:cause==='ownership-lapsed'?n+'stopped because ownership could not be proved.':!sent?n+`ended before any data was sent (${last.error??'no detail'}).`:last.code?n+`received HTTP ${last.code}${cause==='outcome-uncertain'?' after the data was sent':''}.`:n+'sent data but has no recorded response.'}
 }
 // Numbers and fixed codes only. Payloads, URLs, names, event IDs and secrets are never part of a prompt.
 async function facts(t:DB,space:string,incident:string):Promise<Facts&{job:string}>{

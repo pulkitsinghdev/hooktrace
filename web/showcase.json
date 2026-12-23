@@ -1,0 +1,109 @@
+{
+ "version": 1,
+ "kind": "public",
+ "source": {
+  "kind": "local-archive",
+  "label": "A local unattended audit run"
+ },
+ "metrics": {
+  "time": {
+   "elapsedMs": 21835803,
+   "activeMs": 2265595,
+   "scheduledMs": 19427879,
+   "waitingMs": 0,
+   "idleMs": 142329
+  },
+  "counts": {
+   "executions": 13,
+   "successful": 13,
+   "failed": 0,
+   "uncertain": 0,
+   "pending": 0,
+   "cancelled": 0,
+   "recovered": 0,
+   "received": 0,
+   "duplicates": 0,
+   "refused": 0,
+   "attempts": 26
+  }
+ },
+ "completeness": "complete",
+ "ledger": [
+  {
+   "statement": "The report covers 6 h 3 min.",
+   "trust": "VERIFIED",
+   "confidence": "high",
+   "calculation": "window end minus window start"
+  },
+  {
+   "statement": "Recorded work took 37 min 46 s.",
+   "trust": "DERIVED",
+   "confidence": "high",
+   "calculation": "union of recorded work intervals inside the window"
+  },
+  {
+   "statement": "Scheduled waits took 5 h 23 min.",
+   "trust": "DERIVED",
+   "confidence": "high",
+   "calculation": "union of waits for a retry or timer, minus recorded work"
+  },
+  {
+   "statement": "Nothing waited for a person.",
+   "trust": "DERIVED",
+   "confidence": "high",
+   "calculation": "union of unresolved time, minus work and scheduled waits"
+  },
+  {
+   "statement": "Nothing was recorded for 2 min 22 s.",
+   "trust": "DERIVED",
+   "confidence": "high",
+   "calculation": "elapsed minus work, scheduled waits and waiting for a person"
+  },
+  {
+   "statement": "13 audits ran or waited.",
+   "trust": "DERIVED",
+   "confidence": "high",
+   "calculation": "count of audits"
+  },
+  {
+   "statement": "13 audits succeeded.",
+   "trust": "VERIFIED",
+   "confidence": "high",
+   "calculation": "count where the last recorded result is success"
+  },
+  {
+   "statement": "13 handovers recorded.",
+   "trust": "VERIFIED",
+   "confidence": "high",
+   "calculation": "count of recorded handovers"
+  }
+ ],
+ "comic": [
+  {
+   "n": 1,
+   "scene": "handover",
+   "caption": "Baton passed. 13 handovers on the record."
+  },
+  {
+   "n": 2,
+   "scene": "delivery",
+   "caption": "13 audits done, with a receipt for each."
+  },
+  {
+   "n": 3,
+   "scene": "shift-end",
+   "caption": "Morning. 1 item on your desk."
+  }
+ ],
+ "recoveries": [
+  {
+   "outcome": "successful",
+   "steps": 3
+  }
+ ],
+ "attention": {
+  "open": 1,
+  "performed": 0
+ },
+ "digest": "342d5d3fcb26326b51805f5c834b51d9fc3fbb3e253f0ebaee7faa8bcdd5c0c7"
+}
