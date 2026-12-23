@@ -9,10 +9,11 @@ import pg from 'pg'
 import {config} from '../src/platform/config.ts'
 import {pglite} from '../src/platform/db.ts'
 import {first,migrate} from '../src/platform/migrations.ts'
+import {childEnv,loader} from './support/child.ts'
 import {cluster} from './support/cluster.ts'
 
 // These tests start the real commands as separate processes in a temporary folder.
-const dir=mkdtempSync(join(tmpdir(),'hooktrace-hosted-')),tsx=import.meta.resolve('tsx'),script=(name:string)=>resolve('src/platform/'+name),children:ChildProcess[]=[]
+const dir=mkdtempSync(join(tmpdir(),'hooktrace-hosted-')),script=(name:string)=>resolve('src/platform/'+name),children:ChildProcess[]=[]
 let c:Awaited<ReturnType<typeof cluster>>,owner:string
 beforeAll(async()=>{
  c=await cluster()
@@ -21,11 +22,10 @@ beforeAll(async()=>{
 },60000)
 afterAll(async()=>{for(const p of children)p.kill('SIGKILL');await c?.close();rmSync(dir,{recursive:true,force:true})})
 const freePort=async()=>{const s=createServer().listen(0,'127.0.0.1');await once(s,'listening');const a=s.address() as {port:number};s.close();await once(s,'close');return a.port}
-const env=(extra:Record<string,string>)=>({PATH:process.env.PATH??'',HOME:dir,...extra})
-const run=(name:string,args:string[],extra:Record<string,string>)=>new Promise<{code:number,out:string}>(done=>execFile(process.execPath,['--import',tsx,script(name),...args],{cwd:dir,env:env(extra),timeout:30000},(e,out,err)=>done({code:typeof e?.code==='number'?e.code:e?-1:0,out:out+err})))
+const run=(name:string,args:string[],extra:Record<string,string>)=>new Promise<{code:number,out:string}>(done=>execFile(process.execPath,[...loader,script(name),...args],{cwd:dir,env:childEnv(dir,extra),timeout:30000},(e,out,err)=>done({code:typeof e?.code==='number'?e.code:e?-1:0,out:out+err})))
 const admin=(args:string[],url=owner)=>run('admin.ts',args,{HOOKTRACE_OWNER_URL:url})
 function launch(name:string,extra:Record<string,string>){
- const p=spawn(process.execPath,['--import',tsx,script(name)],{cwd:dir,env:env(extra),stdio:['ignore','pipe','pipe']}),log={text:''}
+ const p=spawn(process.execPath,[...loader,script(name)],{cwd:dir,env:childEnv(dir,extra),stdio:['ignore','pipe','pipe']}),log={text:''}
  for(const s of [p.stdout,p.stderr])s.on('data',d=>{log.text+=d})
  children.push(p);return {p,log}
 }
@@ -92,3 +92,23 @@ it('refuses to upgrade an older local store until asked, then backs it up first'
  expect(await copy.owner(async t=>(await t.query('select max(version) as v from ht_version')).rows[0].v)).toBe(1);await copy.close()
  const now=pglite(join(data,'db'));expect(await now.owner(async t=>(await t.query('select login from ht_account')).rows)).toEqual([{login:'old-user'}]);await now.close()
 },90000)
+it('reports feedback, changes the encryption key, finds inconsistent records and refuses incomplete commands',async()=>{
+ const url=c.owner+'operator',keys=join(dir,'operator-keys'),old='1:'+Buffer.alloc(32,1).toString('base64'),operator=(args:string[],key=keys)=>run('admin.ts',args,{HOOKTRACE_OWNER_URL:url,HOOKTRACE_KEY_FILE:key})
+ const server=new pg.Client(c.owner+'postgres');await server.connect();await server.query('create database operator');await server.end()
+ const unknown=await operator(['unknown']);expect(unknown.code).toBe(1);expect(unknown.out).toContain('Usage')
+ const none=await run('admin.ts',['status'],{});expect(none.code).toBe(1);expect(none.out).toContain('HOOKTRACE_OWNER_URL')
+ const early=await operator(['status']);expect(early.code).toBe(1);expect(early.out).toMatch(/^Database error 42/m);expect(early.out).not.toContain(new URL(url).password)
+ expect((await operator(['migrate'])).out).toContain('Schema version')
+ const db=new pg.Client(url);await db.connect();await db.query("insert into ht_feedback(message) values('Clear reports')")
+ expect(JSON.parse((await operator(['feedback'])).out)).toMatchObject([{message:'Clear reports'}])
+ writeFileSync(keys,old+'\n',{mode:0o600});const single=await operator(['rekey']);expect(single.code).toBe(1);expect(single.out).toContain('new key first')
+ writeFileSync(keys,'2:'+Buffer.alloc(32,2).toString('base64')+','+old+'\n');const changed=await operator(['rekey']);expect(changed.code,changed.out).toBe(0);expect(changed.out).toContain('Re-encrypted values:')
+ const missing=await operator(['restore']);expect(missing.code).toBe(1);expect(missing.out).toContain('Pass the backup file')
+ await db.query("insert into ht_space(name) values('Orphan')");const problems=await operator(['check']);expect(problems.code).toBe(1);expect(problems.out).toContain('workspace without an owner');await db.end()
+},60000)
+it('starts a new local workspace with private files and refuses an open folder',async()=>{
+ const data=join(dir,'fresh'),port=await freePort(),origin='http://127.0.0.1:'+port,{p,log}=launch('start.ts',{HOOKTRACE_DATA:data,HOOKTRACE_PORT:String(port)})
+ await until(async()=>await status(origin+'/ready')===200,'local start '+log.text);expect(statSync(join(data,'master')).mode&0o777).toBe(0o600);expect(await (await fetch(origin+'/config')).json()).toMatchObject({accounts:'local'})
+ p.kill('SIGTERM');await once(p,'exit');expect(p.exitCode).toBe(0)
+ const open=join(dir,'open');mkdirSync(open,{mode:0o755});expect((await run('start.ts',[],{HOOKTRACE_DATA:open,HOOKTRACE_PORT:String(await freePort())})).code).not.toBe(0);expect(readdirSync(open)).toEqual([])
+},60000)

@@ -4,6 +4,7 @@ import {join,relative} from 'node:path'
 import {PGlite} from '@electric-sql/pglite'
 import {all,one,pglite,type Database} from './db.ts'
 import {requireThat} from './store.ts'
+import {byText} from '../order.ts'
 
 export async function counts(db:Database){
  return db.owner(async t=>{
@@ -20,7 +21,7 @@ export async function backup(source:string,parent:string){
  const expected=await using(source,counts),target=join(parent,new Date().toISOString().replace(/[:.]/g,'-'))
  mkdirSync(parent,{recursive:true,mode:0o700});mkdirSync(target,{mode:0o700})
  cpSync(source,join(target,'db'),{recursive:true,errorOnExist:true,force:false})
- const manifest=files(join(target,'db')).sort().map(p=>createHash('sha256').update(readFileSync(p)).digest('hex')+'  '+relative(target,p)).join('\n')+'\n'
+ const manifest=files(join(target,'db')).sort(byText).map(p=>createHash('sha256').update(readFileSync(p)).digest('hex')+'  '+relative(target,p)).join('\n')+'\n'
  writeFileSync(join(target,'SHA256SUMS'),manifest,{flag:'wx',mode:0o600})
  // The check runs on a second copy so the backup itself is never opened or changed.
  const trial=join(target,'verify')

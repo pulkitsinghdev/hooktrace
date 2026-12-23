@@ -23,7 +23,7 @@ function Listen({lines}:{lines:string[]}){
   return ()=>{synth.removeEventListener('voiceschanged',refresh);synth.cancel()}
  },[])
  if(!voice)return <small>No voice is installed on this device. Read the briefing below.</small>
- return <><button onClick={()=>{speechSynthesis.cancel();const s=new SpeechSynthesisUtterance(lines.join(' '));s.voice=voice;speechSynthesis.speak(s)}}><Volume2/>Listen</button><button onClick={()=>speechSynthesis.cancel()}><Square/>Stop</button></>
+ return <><button type="button" onClick={()=>{speechSynthesis.cancel();const s=new SpeechSynthesisUtterance(lines.join(' '));s.voice=voice;speechSynthesis.speak(s)}}><Volume2/>Listen</button><button type="button" onClick={()=>speechSynthesis.cancel()}><Square/>Stop</button></>
 }
 function Robot({n,scene}:{n:number,scene:Scene}){
  const calm=!['uncertain','interrupted','dead-letter','refused'].includes(scene)
@@ -40,9 +40,9 @@ export function Night({report:r}:{report:Report}){
  <div className="mast"><small><Sunrise/> HOOKTRACE / {r.record.source.label.toUpperCase()} / {synthetic?'SIMULATED':'PRIVATE'}</small><h2>THE MORNING AFTER</h2>
  <p>{r.record.source.kind==='local-archive'?tagline:synthetic?'A synthetic night, reported with the real engine.':'Your delivery record, from acceptance to acknowledgement.'}</p>
  <b>{r.summary.headline}</b><p>{when(r.record.window.from)} to {when(r.record.window.to)}</p>
- <div className="actions"><Listen lines={r.briefing.map(b=>b.text)}/><button onClick={check}><ShieldCheck/>Check integrity</button><button onClick={share}>Copy public summary</button>
- <button onClick={()=>save('hooktrace-public.json','application/json',JSON.stringify(publish(r)))}>Public package</button><button onClick={()=>save('hooktrace-'+tag+'.html','text/html',page(r))}>HTML</button>
- <button onClick={()=>save('hooktrace-'+tag+'.md','text/markdown',markdown(r))}>Markdown</button><button onClick={()=>save('hooktrace-'+tag+'.json','application/json',JSON.stringify(r))}>JSON</button><button onClick={()=>window.print()}>Print / PDF</button></div>
+ <div className="actions"><Listen lines={r.briefing.map(b=>b.text)}/><button type="button" onClick={check}><ShieldCheck/>Check integrity</button><button type="button" onClick={share}>Copy public summary</button>
+ <button type="button" onClick={()=>save('hooktrace-public.json','application/json',JSON.stringify(publish(r)))}>Public package</button><button type="button" onClick={()=>save('hooktrace-'+tag+'.html','text/html',page(r))}>HTML</button>
+ <button type="button" onClick={()=>save('hooktrace-'+tag+'.md','text/markdown',markdown(r))}>Markdown</button><button type="button" onClick={()=>save('hooktrace-'+tag+'.json','application/json',JSON.stringify(r))}>JSON</button><button type="button" onClick={()=>window.print()}>Print / PDF</button></div>
  <small role="status">{note}</small></div>
  <Comic panels={r.comic}/></div>
  <Times time={r.metrics.time}/><Counts counts={r.metrics.counts}/>

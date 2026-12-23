@@ -5,6 +5,7 @@ import {constants} from 'node:fs'
 import {access,lstat,mkdir,mkdtemp,open,realpath,rm,writeFile} from 'node:fs/promises'
 import {createServer,request,type IncomingMessage,type ServerResponse} from 'node:http'
 
+import {tmpdir} from 'node:os'
 import {isAbsolute,join,resolve,dirname} from 'node:path'
 import {z} from 'zod'
 import {assertLocalIsolation,localChildEnv,verifyLocalOllama} from './local-isolation.ts'
@@ -326,7 +327,7 @@ async function withLocal<T>(model:LocalModel,prompt:string|null,role:LocalRole|u
   assertLocalIsolation()
   const {bin,expected,cliSha256}=await trustedExecutable()
   const {digest,ollamaVersion}=await verifyLocalOllama(model)
-  const root=await mkdtemp('/tmp/hooktrace-local-turn-')
+  const root=await mkdtemp(join(tmpdir(),'hooktrace-local-turn-'))
   try{
     const home=join(root,'home'),cwd=join(root,'work')
     await mkdir(cwd,{mode:0o700});await mkdir(home,{mode:0o700})

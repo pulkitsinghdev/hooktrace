@@ -36,4 +36,4 @@ The model budget for the reference watch is zero. A supervised live audit target
 - If the gate remains pending, check the main revision, project key, analysis date, network access, configured Cloud region and API availability. The reader targets sonarcloud.io. It does not support other regions.
 - For automatic recovery, inspect the newest checkpoint and audit. A workflow step can replay after intent was recorded. A confirmed result prevents a repeat. An unresolved worker requires review.
 
-Run npm.cmd run coverage to see local coverage. The CLI includes receiver subprocesses that may need separate instrumentation. Never infer test coverage from the number of HTTP requests.
+Run npm.cmd run coverage to see local coverage. It also counts the lines that the tests execute in separate processes, such as the hosted service and the operator commands. A process that is stopped with SIGKILL cannot report its lines. Never infer test coverage from the number of HTTP requests.

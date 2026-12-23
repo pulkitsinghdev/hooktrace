@@ -36,8 +36,8 @@ export function Report({run,controls}:{run:Run,controls?:ReturnType<typeof useEv
  <p>{h.summary}</p>
  <div className="report-decision">Recorded decision <b>{h.decision}</b></div>
  <Fields items={h.identity}/>
- <div className="exports"><button onClick={()=>download(run)}><FileDown/>Private Markdown</button>
- <button onClick={()=>window.print()}><Printer/>Print / Save PDF</button>
+ <div className="exports"><button type="button" onClick={()=>download(run)}><FileDown/>Private Markdown</button>
+ <button type="button" onClick={()=>window.print()}><Printer/>Print / Save PDF</button>
  {!controls?.snapshot&&<a download href={'/api/jobs/'+encodeURIComponent(run.meta.id)+'/report'}><FileJson/>Export private JSON report</a>}</div>
  </section>
  <dl className="report-metrics">{h.metrics.map(([title,value])=><div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}</dl>

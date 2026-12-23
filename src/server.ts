@@ -5,6 +5,7 @@ import {existsSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {z} from 'zod'
 import {archive} from './report/archive.ts'
+import {byText} from './order.ts'
 import {build} from './report/engine.ts'
 import {create,list,log,workspace,type Meta} from './store.ts'
 import {revision} from './worker.ts'
@@ -52,7 +53,7 @@ export function dashboard(spawnRunner=spawn){
  app.use(express.json({limit:'2kb'}))
  // Private, loopback-only view of the archived unattended run. It is absent from the hosted service.
  app.get('/api/night/report',(_req,res)=>{
-   const root='runs/local-evidence',name=existsSync(root)?readdirSync(root).filter(n=>/^native-[a-f0-9]{10}-archive$/.test(n)).sort().at(-1):undefined
+   const root='runs/local-evidence',name=existsSync(root)?readdirSync(root).filter(n=>/^native-[a-f0-9]{10}-archive$/.test(n)).sort(byText).at(-1):undefined
    if(!name)return res.status(404).json({error:'No archived run on this computer'})
    res.json(build(archive(join(root,name))))
  })

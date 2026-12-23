@@ -21,6 +21,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/policy-check.mjs
+      - run: python3 -IB tests/native/test_run.py
       - run: npm run check
       - run: npm run recovery
       - run: npm run coverage

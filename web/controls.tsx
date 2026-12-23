@@ -28,15 +28,15 @@ export function Controls({settings,space,open,pending,error,perform,configure,ru
  return <>
  <div className="actions">
  <select aria-label="Workspace" value={space} onChange={e=>open(e.target.value)}>{spaces.filter(w=>!w.archived).map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select>
- <button disabled={!!running||pending} onClick={()=>perform('jobs',{action:'start',workspace:space})}>Run sample</button>
- {run?.owned&&<button disabled={pending} onClick={()=>{if(confirm('Stop this sample? Completed steps will be retained.'))void job('cancel')}}>Cancel run</button>}
- {run?.canResume&&<button disabled={pending||!!running} onClick={()=>job('resume')}>Resume</button>}
- {run?.state==='Awaiting approval'&&<button onClick={review}>Review proposal</button>}
+ <button type="button" disabled={!!running||pending} onClick={()=>perform('jobs',{action:'start',workspace:space})}>Run sample</button>
+ {run?.owned&&<button type="button" disabled={pending} onClick={()=>{if(confirm('Stop this sample? Completed steps will be retained.'))void job('cancel')}}>Cancel run</button>}
+ {run?.canResume&&<button type="button" disabled={pending||!!running} onClick={()=>job('resume')}>Resume</button>}
+ {run?.state==='Awaiting approval'&&<button type="button" onClick={review}>Review proposal</button>}
  <span role="status">{pending?'Saving…':run?.state}</span></div>
  {error&&<p role="alert" className="bad">{error}</p>}
  {configure&&<>
  <Editor key={JSON.stringify(current)} space={current} pending={pending} save={data=>perform('spaces',data)}/>
- {spaces.filter(w=>w.archived).map(w=><button key={w.id} onClick={()=>perform('spaces',{action:'archive',id:w.id,archived:false})}>Restore {w.name}</button>)}
+ {spaces.filter(w=>w.archived).map(w=><button type="button" key={w.id} onClick={()=>perform('spaces',{action:'archive',id:w.id,archived:false})}>Restore {w.name}</button>)}
  <section><h2>Integrations</h2><p>Omega · local workflow runner</p><p>Tirion target · {integrations.provider} · authentication {integrations.auth}</p>
  <p>{integrations.transport}</p><p>SonarQube · {integrations.cloud}. Configure SONAR_PROJECT_KEY and SONAR_TOKEN privately in the shell running gate review.</p></section></>}
  </>
