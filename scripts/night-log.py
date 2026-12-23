@@ -3,10 +3,12 @@ import hashlib,json,os,re,sys
 from datetime import datetime,timedelta,timezone
 # Every file it opens must resolve, symlinks included, to a path inside the folder it is run from.
 BASE=os.path.join(os.path.realpath(os.getcwd()),'')
+if len(sys.argv)!=2:sys.exit('Usage: night-log.py ARCHIVE')
 A=sys.argv[1]
-OUT=os.path.realpath(sys.argv[2])
+# The outputs are fixed: no argument chooses where the script writes.
+OUT=os.path.realpath(os.path.join(BASE,'runs','night-shift.log'))
 if not OUT.startswith(BASE):sys.exit('Output is outside '+BASE+': '+OUT)
-MANIFEST=os.path.realpath(os.path.join(os.path.dirname(sys.argv[2]),'night-shift.manifest.json'))
+MANIFEST=os.path.realpath(os.path.join(BASE,'runs','night-shift.manifest.json'))
 if not MANIFEST.startswith(BASE):sys.exit('Manifest is outside '+BASE+': '+MANIFEST)
 def M(p):
     full=os.path.realpath(os.path.join(A,p))

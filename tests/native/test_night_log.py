@@ -48,8 +48,8 @@ def build(archive):
     (archive / "SHA256SUMS").write_bytes("".join(sums).encode())
 
 
-def run(source, out):
-    with patch("sys.argv", [SCRIPT, str(source), str(out)]):
+def run(*args):
+    with patch("sys.argv", [SCRIPT, *map(str, args)]):
         runpy.run_path(SCRIPT)
 
 
@@ -65,13 +65,13 @@ class NightLogTests(unittest.TestCase):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(root)
 
-    def assert_refused(self, source, out):
+    def assert_refused(self, source):
         with self.assertRaisesRegex(SystemExit, "is outside"):
-            run(source, out)
+            run(source)
 
     def test_builds_log_and_manifest(self):
         for source in ("archive", self.archive):
-            run(source, "runs/night-shift.log")
+            run(source)
             log = Path("runs/night-shift.log").read_bytes()
             manifest = json.loads(Path("runs/night-shift.manifest.json").read_text())
             self.assertIn(b"13 of 13 audits saved", log)
@@ -79,30 +79,43 @@ class NightLogTests(unittest.TestCase):
 
     def test_accepts_the_working_folder_as_the_archive(self):
         os.chdir(self.archive)
-        run(".", "night-shift.log")
-        self.assertTrue(Path("night-shift.manifest.json").is_file())
+        Path("runs").mkdir()
+        run(".")
+        self.assertTrue(Path("runs/night-shift.manifest.json").is_file())
 
-    def test_refuses_output_outside_the_working_folder(self):
-        os.symlink(self.outside, "link")
-        for out in ("../x.log", "link/x.log", self.outside / "x.log"):
-            with self.subTest(out=out):
-                self.assert_refused("archive", out)
+    def test_takes_only_the_archive_path(self):
+        for args in ((), ("archive", "../x.log")):
+            with self.subTest(args=args), self.assertRaisesRegex(SystemExit, "Usage"):
+                run(*args)
+        self.assertEqual(list(Path("runs").iterdir()), [])
+        self.assertEqual(sorted(p.name for p in self.outside.iterdir()), ["work"])
+
+    def test_refuses_output_leading_outside_the_working_folder(self):
+        target = self.outside / "x.log"
+        os.symlink(target, "runs/night-shift.log")
+        self.assert_refused("archive")
+        self.assertFalse(target.exists())
+        os.remove("runs/night-shift.log")
+        os.rmdir("runs")
+        os.symlink(self.outside, "runs")
+        self.assert_refused("archive")
         self.assertEqual(sorted(p.name for p in self.outside.iterdir()), ["work"])
 
     def test_refuses_archive_outside_the_working_folder(self):
         build(self.outside / "other")
-        self.assert_refused("../other", "runs/x.log")
-        self.assertFalse(Path("runs/x.log").exists())
+        self.assert_refused("../other")
+        self.assertFalse(Path("runs/night-shift.log").exists())
 
     def test_refuses_manifest_or_archived_name_leading_outside(self):
         secret = self.outside / "secret"
         secret.write_bytes(b"x")
         os.symlink(secret, "runs/night-shift.manifest.json")
-        self.assert_refused("archive", "runs/x.log")
+        self.assert_refused("archive")
+        os.remove("runs/night-shift.manifest.json")
         (self.archive / "SHA256SUMS").write_bytes((sha(b"x") + "  ../../secret\n").encode())
-        self.assert_refused("archive", "x.log")
+        self.assert_refused("archive")
         self.assertEqual(secret.read_bytes(), b"x")
-        self.assertFalse(Path("runs/x.log").exists())
+        self.assertFalse(Path("runs/night-shift.log").exists())
 
 
 if __name__ == "__main__":
