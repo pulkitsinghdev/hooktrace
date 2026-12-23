@@ -88,7 +88,7 @@ function auditFormat(role:LocalRole){
   const diagnosis=role==='diagnosis'
   const field=diagnosis?'finding':'decision'
   const choices=diagnosis?['duplicate-credit','no-fault-observed','uncertain']:['recommend-idempotency','no-change','block']
-  return {type:'object',properties:{[field]:{type:'string',enum:choices}},required:[field],additionalProperties:false}
+  return {type:'object',properties:{count:{type:'integer'},[field]:{type:'string',enum:choices}},required:['count',field],additionalProperties:false}
 }
 export function localArgs(model:LocalModel):string[]{
   return ['--instructions-file','audit.md','--prompt','-','--mode','build','--format','result-json','--build-provider-profile','ollama',
@@ -165,7 +165,10 @@ export function prepareNativeChat(body:Record<string,unknown>,model:LocalModel,p
   const schema=role&&model===defaultLocalModel?auditFormat(role):undefined
   // Keep every Tirion instruction and the exact signed-off task once. Put the
   // measurement question after the CLI's context so it is the last user turn.
-  const ordered=wrapped?[...messages.slice(0,3),...messages.slice(4),messages[3]]:messages
+  // The pinned Gemma template renders both system and user as user turns.
+  // Join the nine consecutive fragments without deleting any instruction.
+  const ordered=wrapped?[{role:'user',content:[...messages.slice(0,3),...messages.slice(4),messages[3]]
+    .map(m=>m.content).join('\n\n')}]:messages
   return JSON.stringify({...body,model,messages:ordered,format:schema,options:{...opts,num_ctx:contextLimit,num_predict:outputLimit,...(schema?{temperature:0}:{})},
     ...(pin.family==='gemma3'?{think:false}:{})})
 }

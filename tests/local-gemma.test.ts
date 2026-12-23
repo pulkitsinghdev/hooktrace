@@ -114,9 +114,10 @@ describe('Gemma native transport contract (synthetic)',()=>{
     const messages=contents.map((content,i)=>({role:i?'user':'system',content}))
     const input={...request,messages}
     const chat=JSON.parse(prepareNativeChat(input,gemma,prompt,'diagnosis'))
-    expect(chat.messages).toEqual([...messages.slice(0,3),...messages.slice(4),messages[3]])
-    expect(chat.messages.at(-1)).toEqual({role:'user',content:prompt})
-    expect(chat.messages.filter((m:{content:string})=>m.content===prompt)).toHaveLength(1)
+    const fragments=[...contents.slice(0,3),...contents.slice(4),prompt]
+    expect(chat.messages).toEqual([{role:'user',content:fragments.join('\n\n')}])
+    expect(chat.format.required).toEqual(['count','finding'])
+    expect(chat.format.properties.count).toEqual({type:'integer'})
     expect(chat.format.properties.finding.enum).toEqual(['duplicate-credit','no-fault-observed','uncertain'])
     expect(JSON.parse(prepareNativeChat(input,gemma,prompt,'remediation')).format.properties.decision.enum)
       .toEqual(['recommend-idempotency','no-change','block'])

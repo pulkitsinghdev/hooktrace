@@ -20,18 +20,18 @@ const summaryRow=z.object({
   codes:z.array(z.int().min(0).max(599)).min(1).max(8),
   expected:z.int().min(0).max(2),pass:z.boolean(),
 })
-const finding=z.strictObject({finding:z.enum(['duplicate-credit','no-fault-observed','uncertain'])})
-const decision=z.strictObject({decision:z.enum(['recommend-idempotency','no-change','block'])})
+const finding=z.strictObject({count:z.int().nonnegative(),finding:z.enum(['duplicate-credit','no-fault-observed','uncertain'])})
+const decision=z.strictObject({count:z.int().nonnegative(),decision:z.enum(['recommend-idempotency','no-change','block'])})
 const providerId='local-audit-only'
 const diagnostician:AgentSpec={id:'diagnosis',name:'Measured retry diagnostician',model:providerId,tools:[],instructions:[
   'Audit synthetic webhook deliveries. Each row includes expected and actual SQLite credit counts and acknowledgement codes (0 means no acknowledgement).',
-  'If sequential, concurrent and crash retries overcredit, and distinct IDs and rejected deliveries are correct, return {"finding":"duplicate-credit"}.',
-  'If every scenario passes, return {"finding":"no-fault-observed"}. Otherwise return {"finding":"uncertain"}. Return only one JSON object.',
+  'If sequential, concurrent and crash retries overcredit, and distinct IDs and rejected deliveries are correct, choose duplicate-credit.',
+  'If every scenario passes, choose no-fault-observed. Otherwise choose uncertain. Give the excess credit count first and then the finding in JSON.',
 ].join(' ')}
 const reviewer:AgentSpec={id:'remediation',name:'Independent remediation reviewer',model:providerId,tools:[],instructions:[
   'Review a diagnosis independently against the eight measured scenarios. Recommend only; do not change files.',
-  'For a supported duplicate-credit finding with distinct IDs and denials preserved return {"decision":"recommend-idempotency"}.',
-  'For a supported no-fault-observed finding with every row passing return {"decision":"no-change"}. Otherwise return {"decision":"block"}. Return only one JSON object.',
+  'For a supported duplicate-credit finding with distinct IDs and denials preserved choose recommend-idempotency.',
+  'For a supported no-fault-observed finding with every row passing choose no-change. Otherwise choose block. Give the excess credit count first and then the decision in JSON.',
 ].join(' ')}
 
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex')
@@ -84,12 +84,13 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
       if(id==='diagnosis'&&input===measurementDigest&&!state.diagnosis){
         const prompt=[diagnostician.instructions,JSON.stringify({measurementDigest,rows,observations}),
           'Examples only. Use the measured case below.',
-          examples[0]+' Answer: {"finding":"uncertain"}',
-          examples[1]+' Answer: {"finding":"duplicate-credit"}',
-          examples[2]+' Answer: {"finding":"no-fault-observed"}',
+          examples[0]+' Answer: {"count":0,"finding":"uncertain"}',
+          examples[1]+' Answer: {"count":4,"finding":"duplicate-credit"}',
+          examples[2]+' Answer: {"count":0,"finding":"no-fault-observed"}',
           'Measured case:',facts+' Answer:',
         ].join('\n')
         const result=answer(await transport('diagnosis',prompt),finding)
+        if(result.count!==observations.excessCredits)throw Error('Diagnosis contradicted excess credits')
         if(result.finding!=='uncertain'&&result.finding!==supported)throw Error('Diagnosis contradicted measurements')
         state.diagnosis=result
         state.diagnosisDigest=digest({measurementDigest,diagnosis:result})
@@ -99,12 +100,13 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
       if(id==='remediation'&&state.diagnosis&&state.handoff&&input===state.handoff&&!state.review){
         const prompt=[reviewer.instructions,JSON.stringify({measurementDigest,diagnosisDigest:state.diagnosisDigest,rows,observations,diagnosis:state.diagnosis}),
           'Examples only. Check the measured case below against the diagnosis.',
-          examples[0]+' Finding: uncertain. Answer: {"decision":"block"}',
-          examples[1]+' Finding: duplicate-credit. Answer: {"decision":"recommend-idempotency"}',
-          examples[2]+' Finding: no-fault-observed. Answer: {"decision":"no-change"}',
+          examples[0]+' Finding: uncertain. Answer: {"count":0,"decision":"block"}',
+          examples[1]+' Finding: duplicate-credit. Answer: {"count":4,"decision":"recommend-idempotency"}',
+          examples[2]+' Finding: no-fault-observed. Answer: {"count":0,"decision":"no-change"}',
           'Measured case:',facts+' Finding: '+state.diagnosis.finding+'. Answer:',
         ].join('\n')
         const result=answer(await transport('remediation',prompt),decision)
+        if(result.count!==observations.excessCredits)throw Error('Review contradicted excess credits')
         const allowed=state.diagnosis.finding==='duplicate-credit'?'recommend-idempotency':state.diagnosis.finding==='no-fault-observed'?'no-change':'block'
         if(result.decision!=='block'&&result.decision!==allowed)throw Error('Review contradicted grounded diagnosis')
         state.review=result

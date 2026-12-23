@@ -39,7 +39,7 @@ describe('old hosted path stays locked',()=>{
 describe('native Omega agents over a mocked transport',()=>{
  it('passes a validated first finding to the second role, without replaying raw traces',async()=>{
   const ask=vi.fn<(role:'diagnosis'|'remediation',prompt:string)=>Promise<string>>()
-   .mockResolvedValueOnce('{"finding":"duplicate-credit"}').mockResolvedValueOnce('{"decision":"recommend-idempotency"}')
+   .mockResolvedValueOnce('{"count":9,"finding":"duplicate-credit"}').mockResolvedValueOnce('{"count":9,"decision":"recommend-idempotency"}')
   const result=await runLocalOmega(baseline(),ask)
   expect(ask.mock.calls.map(([role])=>role)).toEqual(['diagnosis','remediation'])
   const [a,b]=ask.mock.calls.map(([,text])=>text)
@@ -67,11 +67,11 @@ describe('native Omega agents over a mocked transport',()=>{
    expect(task).not.toHaveProperty('decision')
    if(role==='diagnosis'){
     expect(task).not.toHaveProperty('diagnosis')
-    return '{"finding":"no-fault-observed"}'
+    return '{"count":0,"finding":"no-fault-observed"}'
    }
    expect(text.split('\n').at(-1)).toBe('Passed: 8 of 8. Failed: none. Excess credits: 0. Finding: no-fault-observed. Answer:')
    expect(task.diagnosis.finding).toBe('no-fault-observed')
-   return '{"decision":"no-change"}'
+   return '{"count":0,"decision":"no-change"}'
   })
  })
  it('uses identical example sets across fixtures and rejects an actual conflicting review',async()=>{
@@ -80,8 +80,8 @@ describe('native Omega agents over a mocked transport',()=>{
   for(const rows of [baseline(),clean]){
    const fixture:LocalAsk=async(role,text)=>{
     examples.push(text.split('\n').slice(2,-1).join('\n'))
-    if(role==='diagnosis')return rows===clean?'{"finding":"no-fault-observed"}':'{"finding":"duplicate-credit"}'
-    return '{"decision":"recommend-idempotency"}'
+    if(role==='diagnosis')return rows===clean?'{"count":0,"finding":"no-fault-observed"}':'{"count":9,"finding":"duplicate-credit"}'
+    return rows===clean?'{"count":0,"decision":"recommend-idempotency"}':'{"count":9,"decision":"recommend-idempotency"}'
    }
    if(rows===clean)await expect(runLocalOmega(rows,fixture)).rejects.toThrow(/contradicted/)
    else await runLocalOmega(rows,fixture)
@@ -90,7 +90,7 @@ describe('native Omega agents over a mocked transport',()=>{
  })
  it('recovers at the native Omega role boundary and refuses mismatched evidence',async()=>{
   const rows=baseline(),checkpoints:LocalOmegaCheckpoint[]=[]
-  const fixture:LocalAsk=async(role)=>role==='diagnosis'?'{"finding":"duplicate-credit"}':'{"decision":"recommend-idempotency"}'
+  const fixture:LocalAsk=async(role)=>role==='diagnosis'?'{"count":9,"finding":"duplicate-credit"}':'{"count":9,"decision":"recommend-idempotency"}'
   const initial=await runLocalOmega(rows,fixture,{saveCheckpoint:cp=>{checkpoints.push(cp)}})
   const checkpoint=checkpoints.find(cp=>cp.checkpoint.nextNodeIds.join()==='remediation')
   expect(checkpoint).toBeDefined()
@@ -108,9 +108,16 @@ describe('native Omega agents over a mocked transport',()=>{
  })
  it('accepts a clean fixture only with independent observations and a no-change review',async()=>{
   const healthy=baseline().map(row=>({...row,effects:row.expected,...grade(row.name,row.expected,row.codes)}))
-  const ask=vi.fn<LocalAsk>().mockResolvedValueOnce('{"finding":"no-fault-observed"}').mockResolvedValueOnce('{"decision":"no-change"}')
+  const ask=vi.fn<LocalAsk>().mockResolvedValueOnce('{"count":0,"finding":"no-fault-observed"}').mockResolvedValueOnce('{"count":0,"decision":"no-change"}')
   expect(await runLocalOmega(healthy,ask)).toMatchObject({diagnosis:{finding:'no-fault-observed'},review:{decision:'no-change'}})
   expect(ask).toHaveBeenCalledTimes(2)
+ })
+ it('rejects wrong or missing measured counts even when the labels look right',async()=>{
+  for(const invalid of ['{"finding":"duplicate-credit"}','{"count":0,"finding":"duplicate-credit"}']){
+   await expect(runLocalOmega(baseline(),async()=>invalid)).rejects.toThrow(/JSON|credits/)
+  }
+  await expect(runLocalOmega(baseline(),async role=>role==='diagnosis'?
+    '{"count":9,"finding":"duplicate-credit"}':'{"count":0,"decision":"recommend-idempotency"}')).rejects.toThrow(/credits/)
  })
  it('never asks the reviewer after a malformed or overbroad finding',async()=>{
   const ask=vi.fn(async()=>'{"finding":"duplicate-credit","execute":"anything"}')
@@ -220,12 +227,12 @@ describe('restart and linkage: SQLite, no inference',()=>{
 describe('independent observations stay authoritative',()=>{
  it('does not allow positive reviews unsupported by a validated diagnosis',async()=>{
   const ask=vi.fn<(role:'diagnosis'|'remediation',prompt:string)=>Promise<string>>()
-   .mockResolvedValueOnce('{"finding":"uncertain"}').mockResolvedValueOnce('{"decision":"recommend-idempotency"}')
+   .mockResolvedValueOnce('{"count":9,"finding":"uncertain"}').mockResolvedValueOnce('{"count":9,"decision":"recommend-idempotency"}')
   await expect(runLocalOmega(baseline(),ask)).rejects.toThrow()
   expect(ask).toHaveBeenCalledTimes(2)
  })
  it('does not accept a clean bill of health for a reproduced duplicate',async()=>{
-  const ask=vi.fn(async()=>'{"finding":"no-fault-observed"}')
+  const ask=vi.fn(async()=>'{"count":0,"finding":"no-fault-observed"}')
   await expect(runLocalOmega(baseline(),ask)).rejects.toThrow()
   expect(ask).toHaveBeenCalledTimes(1)
  })
@@ -369,7 +376,7 @@ describe('measurement, native Omega, and durable receipt integration',()=>{
   const measurementDigest=journalDigest(measured)
   const modelDigest='d'.repeat(64),cliSha256='c'.repeat(64),cliVersion='synthetic-fixture'
   const ask=vi.fn(async(role:Parameters<LocalAsk>[0],text:string)=>{
-   const finding=role==='diagnosis'?'{"finding":"duplicate-credit"}':'{"decision":"recommend-idempotency"}'
+   const finding=role==='diagnosis'?'{"count":9,"finding":"duplicate-credit"}':'{"count":9,"decision":"recommend-idempotency"}'
    const raw=JSON.stringify({...localOutput(),session_id:'sess_'+role,final_text:finding})
    const base=parseLocalResult(raw,model,text)
    const startedAt=new Date().toISOString()
