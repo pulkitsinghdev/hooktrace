@@ -71,7 +71,8 @@ Reads use `GET /workspace/{space}` followed by:
 | `/events`, `/jobs`, `/incidents` | `{items, next}`, newest first. Use `limit` (1 to 100), `before=next` and `state` (not for events). `next` is null on the last page. |
 | `/events/{id}`, `/jobs/{id}`, `/incidents/{id}` | Detail. Opening a payload is recorded. Viewers do not receive payloads. |
 | `/usage`, `/metrics?hours=24`, `/alerts` | Quotas, delivery figures and recent failures |
-| `/tasks/{id}` | Diagnosis task for the local agent |
+| `/tasks` | The newest 50 diagnosis tasks: state, cause, times. No prompts or evidence. |
+| `/tasks/{id}` | One diagnosis task with its evidence, for the local agent |
 | `/report…`, `/export/…` | [Morning After](REPORT-API.md) |
 
 Changes use `POST /workspace/{space}/{action}`.

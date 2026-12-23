@@ -28,6 +28,8 @@ it('runs request, approval, receipt and later verification without starting anyt
  const found=await incident('one'),{id}=(await s.call(w+'/diagnose',operator,{id:found})).data
  const bundle=(await s.call(w+'/tasks/'+id,operator)).data
  expect(bundle).toMatchObject({state:'proposed',boundary:{maximumModelRequests:1,automaticActions:'none'},verification:'no later attempt'})
+ const listed=(await s.call(w+'/tasks',operator)).data
+ expect(listed).toEqual([expect.objectContaining({id,incident:found,kind:'dead',state:'proposed',cause:null,approved:false,ended:null})]);expect(Object.keys(listed[0])).not.toContain('prompt');await s.call(w+'/tasks',await s.account('outsider'),undefined,404)
  // The prompt carries no customer content or identity.
  for(const secret of ['very-private-payload','private-host','secret-path','Private source name','one"',source.secret,found])expect(bundle.prompt).not.toContain(secret)
  await s.call(w+'/diagnose',operator,{id:found},409)

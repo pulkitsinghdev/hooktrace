@@ -31,7 +31,7 @@ export function platform(o:Options){
  app.use((req,res,next)=>{
   const id=randomUUID(),start=Date.now()
   res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Request-Id':id,'Cross-Origin-Opener-Policy':'same-origin','Content-Security-Policy':policy,
-   'Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=()',...(secure?{'Strict-Transport-Security':'max-age=31536000'}:{})})
+   'Permissions-Policy':'camera=(), microphone=(self), geolocation=(), payment=()',...(secure?{'Strict-Transport-Security':'max-age=31536000'}:{})})
   // Only the route template is logged. Paths, bodies, addresses and identities are not.
   if(o.log)res.once('finish',()=>o.log!({event:'request',id,method:req.method,route:req.route?.path?String(req.route.path):'other',status:res.statusCode,ms:Date.now()-start}))
   next()
@@ -155,6 +155,7 @@ export function platform(o:Options){
   const shared=publish(r)
   file('hooktrace-public.json','application/json',JSON.stringify({...shared,shareText:shareText(shared)}))
  })
+ read('/tasks',(t,c)=>views.tasks(t,c.space))
  read('/tasks/:id',(t,c)=>taskBundle(t,c.space,id(c.req)))
  read('/usage',(t,c)=>views.usage(t,c.space,limits))
  read('/metrics',(t,c)=>views.metrics(t,c.space,z.coerce.number().int().min(1).max(720).default(24).parse(c.req.query.hours)))

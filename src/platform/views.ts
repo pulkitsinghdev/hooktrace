@@ -54,6 +54,9 @@ export async function incident(t:DB,space:string,id:string){
  ].sort((a,b)=>new Date(a.at).getTime()-new Date(b.at).getTime())
  return {...row,delivery:detail,event:received,timeline,tasks:await all(t,'select id,state,digest,receipts,requested,approved,created,ended from ht_task where space=$1 and incident=$2',space,id)}
 }
+// Task state for Agent activity. Prompts and evidence stay in the single-task view.
+export const tasks=(t:DB,space:string)=>all(t,`select k.id,k.incident,i.kind,k.state,k.receipts->0->>'cause' as cause,(k.receipts->0->>'agrees')::boolean as agrees,k.created,k.approved is not null as approved,k.ended from ht_task k join ht_incident i on i.space=k.space and i.id=k.incident
+ where k.space=$1 order by k.created desc,k.id desc limit 50`,space)
 export async function usage(t:DB,space:string,limits:Limits){
  const days=await all(t,'select day::text as day,events,bytes::float8 as bytes,sends from ht_usage where space=$1 and day>current_date-30 order by day desc',space)
  const retained=(await one(t,'select count(*)::int as n,coalesce(sum(bytes),0)::float8 as bytes from ht_event where space=$1 and body is not null',space))!

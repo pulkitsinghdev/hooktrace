@@ -30,8 +30,9 @@ beforeEach(()=>{
 })
 afterEach(async()=>{await leave();expect(warned.mock.calls).toEqual([]);vi.unstubAllGlobals();vi.restoreAllMocks()})
 
+const credited=()=>{const f=document.querySelector('footer')!;expect(f.querySelector('p')?.textContent).toBe('Made with ❤️ by Pulkit Singh');expect(f.querySelector('p a')?.getAttribute('href')).toBe('https://github.com/pulkitsinghdev')}
 it('explains an unreachable service, tries again and then asks for a sign-in',async()=>{
- vi.stubGlobal('fetch',vi.fn(async()=>{throw TypeError('offline')}))
+ history.replaceState(null,'','/#sign-in');vi.stubGlobal('fetch',vi.fn(async()=>{throw TypeError('offline')}))
  await show(<Workspaces/>)
  expect(text()).toContain('HookTrace is not reachable');expect(text()).toContain('can take a minute to wake up')
  network({'GET /config':config,'GET /workspace':new Refusal(401,{error:'Sign in required',code:'sign_in'})})
@@ -46,11 +47,12 @@ it('lists events, loads older ones, opens a payload on request, sends it and del
   ['GET '+w+'/events/e1']:{...event('e1'),payload:{encoding:'utf8',data:'{"paid":true}'},jobs:[]},['GET '+w+'/events/e0']:{...event('e0'),retained:false,payload:null,jobs:[job('j1','delivered'),job('j2','dead','gone')]},
   ['POST '+w+'/deliver']:{id:'j9'},['POST '+w+'/erase']:{id:'e1'}})
  await show(<Workspaces/>)
- for(const s of ['order-e1','Orders · order.paid','20 B','Events, 24 h7','Median response12 ms'])expect(text()).toContain(s)
+ for(const s of ['Events, 24 h7','Median response12 ms'])expect(text()).toContain(s)
+ await click('Event inbox');expect(location.hash).toBe('#inbox');for(const s of ['order-e1','Orders · order.paid','20 B'])expect(text()).toContain(s)
  expect(text()).not.toContain('{"paid":true}');expect(n.calls.some(c=>c.path===w+'/events/e1')).toBe(false)
  await click('Load older');for(const s of ['Deleted source · no type','size unknown','2.0 MB','payload deleted'])expect(text()).toContain(s)
  await click('View deliveries');expect(text()).toContain('delivered · Shop · 1 attempts');expect(text()).toContain('dead · a deleted destination')
- await click('View payload and deliveries');expect(text()).toContain('{"paid":true}');expect(text()).toContain('No delivery for this event.')
+ await click('View payload and deliveries');expect(document.querySelector('.payload')?.textContent).toMatch(/paid.*true/s);await click('Raw');expect(text()).toContain('{"paid":true}');expect(text()).toContain('No delivery for this event.')
  expect(has('Send to https://files.example.com/in')).toBe(false)
  await click('Send to Shop');expect(n.sent(w+'/deliver')).toEqual([{event:'e1',destination:'d1'}]);expect(text()).toContain('Saved.')
  agree=false;await click('Delete payload');expect(n.sent(w+'/erase')).toEqual([])
@@ -58,13 +60,13 @@ it('lists events, loads older ones, opens a payload on request, sends it and del
 })
 it('reports a refused detail and a refused list',async()=>{
  const n=signedIn({['GET '+w+'/events']:{items:[event('e1')],next:'x'},['GET '+w+'/events/e1']:new Refusal(403,{error:'Insufficient permission',code:'forbidden'})})
- await show(<Workspaces/>);await click('View payload and deliveries');expect(text()).toContain('Insufficient permission')
+ await show(<Workspaces/>);await click('Event inbox');await click('View payload and deliveries');expect(text()).toContain('Insufficient permission')
  n.routes['GET '+w+'/events']=new Refusal(429,{error:'Too many requests',code:'limit'});await click('Load older');expect(document.querySelector('[role=alert]')?.textContent).toBe('Too many requests')
  await click('Refresh');expect(text()).toContain('Too many requests')
 })
 it('guides an empty workspace to its first source and shows the new secret once',async()=>{
  const n=signedIn({['GET '+w]:overview('owner',{sources:[],destinations:[]}),['GET '+w+'/metrics']:{...metrics,p50Ms:null},['POST '+w+'/source']:{id:'s9',endpoint:'https://x.example/hooks/s9',secret:'generated-value'}})
- await show(<Workspaces/>);expect(text()).toContain('none yet');await click('Open sources');expect(text()).toContain('No source yet.')
+ await show(<Workspaces/>);expect(text()).toContain('none yet');expect(text()).toContain('Set up this workspace');await click('Event inbox');await click('Open sources');expect(text()).toContain('No source yet.')
  const form=section('Add a source');await fill(form,{name:'Orders',provider:'github'});await click('Add source',form)
  expect(n.sent(w+'/source')).toEqual([{name:'Orders',provider:'github'}]);expect(text()).toContain('Save this now. It is shown once.');expect(text()).toContain('generated-value')
  const write=vi.fn(async()=>{});Object.defineProperty(navigator,'clipboard',{value:{writeText:write},configurable:true})
@@ -102,19 +104,20 @@ it('keeps the page and shows the reason when an action is refused, and signs out
 })
 it('warns before a possible repeat, and lets an owner decide on requested replays',async()=>{
  const states:JobState[]=['uncertain','dead','retry','approval','delivered','queued','sending','cancelled']
- const n=await open('Incidents',{['GET '+w+'/jobs']:{items:states.map(s=>job('j-'+s,s)),next:null},['GET '+w+'/jobs/j-uncertain']:{...job('j1','uncertain'),attempts:tried},['GET '+w+'/jobs/j-dead']:{...job('j2','dead'),attempts:[]},
+ const n=await open('Deliveries',{['GET '+w+'/jobs']:{items:states.map(s=>job('j-'+s,s)),next:null},['GET '+w+'/jobs/j-uncertain']:{...job('j1','uncertain'),attempts:tried},['GET '+w+'/jobs/j-dead']:{...job('j2','dead'),attempts:[]},
   ...Object.fromEntries(['replay','cancel','approve','reject'].map(k=>['POST '+w+'/'+k,{id:'j'}]))})
  const row=(s:string)=>[...document.querySelectorAll('details')].find(d=>d.querySelector('summary b')?.textContent===s)!
- expect(text()).toContain('No incidents.');expect(row('retry').textContent).toContain('Next attempt 2026-12-23 10:00:00 UTC')
+ expect(row('retry').textContent).toContain('Next attempt 2026-12-23 10:00:00 UTC')
  await click('View attempts',row('uncertain'));for(const s of ['429','12 ms','in progress, nothing sent (ECONNREFUSED)','unknown'])expect(row('uncertain').textContent).toContain(s)
  await click('View attempts',row('dead'));expect(row('dead').textContent).toContain('No attempt yet.')
  await click('Replay',row('uncertain'));expect(answers.at(-1)).toContain('may already have processed');expect(n.sent(w+'/replay')).toEqual([{id:'j-uncertain',acknowledge:true}])
  await click('Replay',row('dead'));expect(answers.at(-1)).toBe('Send this event again?')
  await click('Cancel delivery',row('queued'));await click('Approve replay',row('approval'));await click('Reject',row('approval'))
  expect([n.sent(w+'/cancel'),n.sent(w+'/approve'),n.sent(w+'/reject')]).toEqual([[{id:'j-queued'}],[{id:'j-approval'}],[{id:'j-approval'}]])
- expect(row('sending').querySelectorAll('.actions button').length).toBe(0)
- const filter=section('Deliveries').querySelector('select')!;await set(filter,'dead');expect(n.calls.at(-1)!.path).toBe(w+'/jobs?state=dead&limit=25')
+ expect([...row('sending').querySelectorAll('button')].map(b=>b.textContent)).toEqual(['View attempts'])
+ const filter=section('Delivery history').querySelector('select')!;await set(filter,'dead');expect(n.calls.at(-1)!.path).toBe(w+'/jobs?state=dead&limit=25')
  await set(filter,'');expect(n.calls.at(-1)!.path).toBe(w+'/jobs?limit=25')
+ await click('Incidents');expect(text()).toContain('No incidents.')
 })
 it('opens an incident, asks for a diagnosis and records the resolution',async()=>{
  const detail={...incident('n1','dead'),delivery:{...job('j1','dead'),attempts:tried},event:event('e1'),timeline:[{at,kind:'opened',ref:''}],tasks:[] as Task[]}
@@ -159,13 +162,13 @@ it('changes settings, members and invitations',async()=>{
 it('creates a workspace, switches between them and deletes one after its name is typed',async()=>{
  const made=overview('owner',{workspace:{id:'w3',name:'Staging',retention:7,alerts:false},sources:[],destinations:[]}),n=await open('Settings',{'POST /workspace':{id:'w3'},'GET /workspace/w3':made,'GET /workspace/w2':overview('viewer'),['POST '+w+'/delete']:{id:'w1'}})
  const remove=section('Delete workspace');expect(remove.textContent).toContain('Type Payments to confirm');await fill(remove,{name:'Payments'});await click('Delete workspace',remove);expect(n.sent(w+'/delete')).toEqual([{name:'Payments'}])
- await set(document.querySelector('[aria-label=Workspace][class],select[aria-label=Workspace]')!,'w2');expect(text()).toContain('REAL EVENTS / viewer')
+ await set(document.querySelector('select[aria-label=Workspace]')!,'w2');expect(text()).toContain('Real events · viewer')
  n.routes['GET /workspace']={login:'me@example.com',spaces:[...spaces,{id:'w3',name:'Staging',role:'owner'}]}
  const form=button('Create workspace').closest('form')!;await fill(form,{name:'Staging'});await click('Create workspace');expect(n.sent('/workspace')).toEqual([{name:'Staging'}]);expect(document.querySelector('h1')?.textContent).toBe('Sources')
 })
 it('offers account export and deletion without a workspace',async()=>{
  const n=await open('Settings',{'GET /workspace':{login:'me@example.com',spaces:[]},'POST /workspace/account/delete':{ok:true}})
- expect(text()).toContain('NO WORKSPACE');expect(text()).toContain('Create your first workspace');expect(document.querySelector('a[href="/workspace/account/export"]')).toBeTruthy()
+ expect(text()).toContain('No workspace');expect(text()).toContain('Create your first workspace');expect(document.querySelector('a[href="/workspace/account/export"]')).toBeTruthy()
  const form=section('Your account').querySelectorAll('form')[1];await fill(form,{password:'a long passphrase'});agree=false;await click('Delete account');expect(n.sent('/workspace/account/delete')).toEqual([])
  agree=true;await click('Delete account');expect(n.sent('/workspace/account/delete')).toEqual([{password:'a long passphrase'}]);expect(has('Sign in')).toBe(true)
 })
@@ -173,24 +176,53 @@ it('hides every owner control from a viewer, who can leave and sign out',async()
  const n=await open('Sources',{['GET '+w+'/jobs']:{items:[job('j1','dead')],next:null},['GET '+w+'/events']:{items:[event('e1')],next:null},['POST '+w+'/leave']:{id:'w1'},'POST /workspace/logout':{ok:true}},'viewer')
  for(const name of ['Revoke secret','Add source'])expect(has(name)).toBe(false)
  await click('Destinations');for(const name of ['Pause','Add destination'])expect(has(name)).toBe(false)
- await click('Incidents');expect(has('Replay')).toBe(false);await click('Event inbox');expect(has('Delete payload')).toBe(false);expect(has('View deliveries')).toBe(true)
+ await click('Deliveries');expect(text()).toContain('Shop');for(const name of ['Replay','Request replay','Cancel delivery'])expect(has(name)).toBe(false);await click('Incidents');expect(has('Replay')).toBe(false);await click('Event inbox');expect(has('Delete payload')).toBe(false);expect(has('View deliveries')).toBe(true)
  await click('Settings');for(const name of ['Save settings','Invite','Delete workspace'])expect(has(name)).toBe(false)
  agree=false;await click('Leave workspace');expect(n.sent(w+'/leave')).toEqual([]);agree=true;await click('Leave workspace');expect(n.sent(w+'/leave')).toEqual([{}])
  await click('Sign out · me@example.com');expect(has('Sign in')).toBe(true)
 })
 it('lets an operator request a replay but not approve one',async()=>{
- await open('Incidents',{['GET '+w+'/jobs']:{items:[job('j1','dead'),job('j2','approval')],next:null}},'operator')
+ await open('Deliveries',{['GET '+w+'/jobs']:{items:[job('j1','dead'),job('j2','approval')],next:null}},'operator')
  expect(has('Request replay')).toBe(true);expect(has('Cancel delivery')).toBe(true);expect(has('Approve replay')).toBe(false)
 })
 it('reads an invitation link, clears it from the address bar, and accepts or ignores it',async()=>{
  history.replaceState(null,'','/#invite=token-1');const n=signedIn({'POST /workspace/accept':{id:'w2'},'GET /workspace/w2':overview('viewer')})
  await show(<Workspaces/>);expect(location.hash).toBe('');expect(text()).toContain('You have an invitation')
- await click('Join workspace');expect(n.sent('/workspace/accept')).toEqual([{token:'token-1'}]);expect(text()).not.toContain('You have an invitation');expect(text()).toContain('REAL EVENTS / viewer')
+ await click('Join workspace');expect(n.sent('/workspace/accept')).toEqual([{token:'token-1'}]);expect(text()).not.toContain('You have an invitation');expect(text()).toContain('Real events · viewer')
  history.replaceState(null,'','/#invite=token-2');await show(<Workspaces/>);await click('Ignore');expect(text()).not.toContain('You have an invitation')
 })
-it.each([['play','Synthetic playground'],['showcase','PUBLIC SUMMARY'],['docs','Sign a request'],['status','This is a free beta'],['privacy','What is stored'],['terms','Beta terms'],['acceptable-use','Acceptable use'],['security','Report a vulnerability']])('opens the public page %s without an account',async(id,words)=>{
+it.each([['play','Synthetic data'],['showcase','PUBLIC SUMMARY'],['docs','Send the first signed request'],['guide','Keep signing secrets safe'],['team','Pulkit Singh'],['home','Every webhook deserves a trace'],['status','This is a free beta'],['privacy','What is stored'],['terms','Beta terms'],['acceptable-use','Acceptable use'],['security','Report a vulnerability']])('opens the public page %s without an account',async(id,words)=>{
  network({'GET /config':{...config,contact:id==='terms'?'https://contact.example':'help@example.com'},'GET /workspace':new Refusal(401,{error:'Sign in required',code:'sign_in'})})
- await show(<Workspaces/>);expect(has('Sign in')).toBe(true)
- history.replaceState(null,'','/#'+id);await act(async()=>{dispatchEvent(new HashChangeEvent('hashchange'))});expect(text()).toContain(words);expect(has('Sign in')).toBe(false)
+ history.replaceState(null,'','/#sign-in');await show(<Workspaces/>);expect(has('Sign in')).toBe(true)
+ history.replaceState(null,'','/#'+id);await act(async()=>{dispatchEvent(new HashChangeEvent('hashchange'))});expect(text()).toContain(words);expect(has('Sign in')).toBe(false);credited()
  if(id==='play'){await set(document.querySelector('input[type=checkbox]')!,false);await set(document.querySelector('input[type=checkbox]')!,true);expect(text()).toContain('SIMULATED')}
+})
+it('opens on the public home page, and asks for a sign-in on a workspace address',async()=>{
+ network({'GET /config':config,'GET /workspace':new Refusal(401,{error:'Sign in required',code:'sign_in'})})
+ await show(<Workspaces/>);expect(document.querySelector('h1')?.textContent).toContain('Every failure deserves an answer');credited()
+ history.replaceState(null,'','/#deliveries');await show(<Workspaces/>);expect(has('Sign in')).toBe(true);credited()
+ history.replaceState(null,'','/#register');await show(<Workspaces/>);expect(has('Register')).toBe(true)
+ history.replaceState(null,'','/#nowhere');await show(<Workspaces/>);expect(text()).toContain('This page does not exist');credited()
+})
+it('credits the author on every workspace page and keeps each page at its own address',async()=>{
+ signedIn({['GET '+w+'/tasks']:[],['GET '+w+'/report']:simulate(['timeout'])});await show(<Workspaces/>)
+ for(const [name,slug] of [['Event inbox','inbox'],['Deliveries','deliveries'],['Incidents','incidents'],['Agent activity','agents'],['The Morning After','morning'],['Sources','sources'],['Destinations','destinations'],['Settings','settings'],['Overview','overview']]){await click(name);expect(location.hash).toBe('#'+slug);expect(document.querySelector('h1')?.textContent).toBe(name);credited()}
+ history.replaceState(null,'','/#sources');await act(async()=>{dispatchEvent(new HashChangeEvent('hashchange'))});expect(document.querySelector('h1')?.textContent).toBe('Sources')
+})
+it('shows agent tasks from stored records and maps the figure only to what is happening',async()=>{
+ const row=(id:string,state:string,more={})=>({id,incident:'n-'+id,kind:'dead',state,cause:null,agrees:null,created:at,approved:false,ended:null,...more})
+ const bundle={id:'t1',digest:'d'.repeat(64),suggestion:'Fix the receiver',created:at,ended:null,evidence:{facts:{kind:'dead',provider:'generic',triesAllowed:3,receiverDeclaredIdempotent:false,attempts:[{n:1,code:404,result:'dead',sent:true,error:null,ms:9},{n:2,code:null,result:null,sent:false,error:'x',ms:null}]},assessment:{cause:'receiver-rejected',basis:'HTTP 404.'}},boundary:{runs:'r',model:'local-model',maximumModelRequests:1,tools:'none',automaticActions:'none'},verification:'no later attempt'}
+ const n=await open('Agent activity',{['GET '+w]:overview('owner',{incidents:[incident('n9','uncertain')]}),['GET '+w+'/tasks']:[row('t1','proposed'),row('t2','approved',{approved:true}),row('t3','completed',{cause:'receiver-rejected',agrees:true,approved:true,ended:at})],['GET '+w+'/tasks/t1']:bundle,['GET '+w+'/tasks/t2']:bundle,...Object.fromEntries(['task-approve','task-reject','task-receipt','diagnose'].map(k=>['POST '+w+'/'+k,{id:'t'}]))})
+ const pose=()=>document.querySelector('.figure')!.getAttribute('aria-label')
+ expect(pose()).toBe('Agent status: Paused');for(const s of ['Waiting for an owner to approve','cannot see that run while it happens','Suggested cause: receiver rejected','not received'])expect(text()).toContain(s)
+ await click('View evidence');for(const s of ['HTTP 404.','Attempt 1: dead, HTTP 404, data sent, 9 ms','Attempt 2: no result, HTTP none, nothing sent','Fix the receiver','local-model'])expect(text()).toContain(s)
+ const saved=vi.fn(()=>'blob:x');Object.assign(URL,{createObjectURL:saved,revokeObjectURL:vi.fn()});vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});await click('Download task file');expect(saved).toHaveBeenCalledTimes(1)
+ const upload=async(body:string)=>{const input=document.querySelector('input[type=file]')!;Object.defineProperty(input,'files',{value:[{text:async()=>body}],configurable:true});await act(async()=>{input.dispatchEvent(new Event('change',{bubbles:true}))});await settle()}
+ await upload('nope');expect(text()).toContain('That file is not a receipt.');expect(pose()).toBe('Agent status: Error')
+ await upload('{"a":1}');expect(n.sent(w+'/task-receipt')).toEqual([{id:'t2',receipt:{a:1}}])
+ await click('Collect evidence and ask');expect(n.sent(w+'/diagnose')).toEqual([{id:'n9'}])
+ await click('Approve task');await click('Reject task');expect([n.sent(w+'/task-approve'),n.sent(w+'/task-reject')]).toEqual([[{id:'t1'}],[{id:'t1'}]])
+ n.routes['GET '+w+'/tasks/t1']=new Refusal(404,{error:'Not found',code:'x'});await click('View evidence');expect(text()).toContain('Not found')
+ n.routes['GET '+w+'/tasks']=[];await click('Refresh');expect(pose()).toBe('Agent status: Idle');expect(text()).toContain('No agent task yet.')
+ n.routes['GET '+w+'/tasks']=new Refusal(500,{error:'Tasks unavailable',code:'x'});await click('Refresh');expect(text()).toContain('Tasks unavailable')
 })

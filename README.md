@@ -11,7 +11,9 @@ HookTrace receives your webhooks, delivers them with safe retries, and explains 
 - **Proven destinations.** HookTrace sends only to HTTPS hosts you prove you own with a DNS record or a file. The proof is checked again before every send.
 - **Incidents and replay.** Failed and uncertain deliveries open an incident with a timeline. Owners replay their own events. Operators ask, and an owner decides.
 - **The Morning After.** A report built from recorded facts: distinct times, a trust ledger, a comic, recovery replays, handovers and a list of decisions for you. Every claim links to its records, and you can rebuild the whole report to check it.
-- **Optional local agents.** Tirion can classify an incident on your own computer, offline, after an owner approves it. Webhooks never depend on a model.
+- **Optional local agents.** Tirion can classify an incident on your own computer, offline, after an owner approves it. Webhooks never depend on a model. Agent activity shows each task's stored state, never invented progress.
+- **A request box with optional voice.** Type or say what you need, check the text, and choose from suggested pages. The suggestions are fixed rules in your browser. Nothing runs until you choose it. Your browser turns speech into text and may use its own speech provider; HookTrace never receives audio.
+- **Light, dark and system themes** on every page, from 320 px upwards.
 
 ## Try it locally
 
@@ -47,6 +49,7 @@ One Node process serves the UI and API and runs the delivery worker. State lives
 | [Agent operations](docs/AGENT-OPERATIONS.md) | What Tirion can and cannot do |
 | [Security](SECURITY.md) | Controls, known limits and how to report a problem |
 | [Playground inspector](docs/USER_GUIDE.md) | The local receiver experiment and its evidence |
+| [Interface guide](docs/UI_GUIDE.md) | Pages, themes, drawings and how to check a change |
 | [Status](DEVELOPMENT_STATUS.md) | What has been tested and what has not |
 
 ## Beta limits
@@ -57,4 +60,6 @@ Each workspace has 1,000 new events and 5 MB a day, 64 KB for each payload, 10 s
 
 Use the feedback form in Settings or [open an issue](https://github.com/pulkitsinghdev/hooktrace/issues). Report vulnerabilities [privately](https://github.com/pulkitsinghdev/hooktrace/security/advisories/new). Run `npm run check` before you send a change. The [development guide](docs/DEVELOPMENT.md) has the details.
 
-Owner: [pulkitsinghdev](https://github.com/pulkitsinghdev). Development history: [provenance record](docs/PROVENANCE.md). License: [MIT](LICENSE).
+Owner: [pulkitsinghdev](https://github.com/pulkitsinghdev). Development history: [provenance record](docs/PROVENANCE.md). License: [MIT](LICENSE). Fonts and adapted components keep their own licences, listed in [third-party notices](THIRD_PARTY_NOTICES.md).
+
+Made with ❤️ by [Pulkit Singh](https://github.com/pulkitsinghdev)
