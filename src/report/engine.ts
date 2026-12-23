@@ -25,7 +25,7 @@ export function split(window:{from:string,to:string},spans:Span[]){
 }
 export function measure(r:Record_):Metrics{
  const time=split(r.window,r.spans),n=(outcome:string)=>r.executions.filter(e=>e.outcome===outcome).length,inside=r.facts.filter(f=>t(f.at)>=t(r.window.from)&&t(f.at)<=t(r.window.to)),kind=(label:string)=>inside.filter(f=>f.type==='history'&&f.label===label).length
- return {time:{elapsedMs:t(r.window.to)-t(r.window.from),activeMs:time.active,scheduledMs:time.scheduled,waitingMs:time.waiting,idleMs:time.idle},
+ return {time:{elapsedMs:t(r.window.to)-t(r.window.from),activeMs:time.active,scheduledMs:time.scheduled,waitingMs:time.waiting,unresolvedMs:split(r.window,r.spans.filter(s=>s.kind==='waiting')).waiting,idleMs:time.idle},
   counts:{executions:r.executions.length,successful:n('successful'),failed:n('failed'),uncertain:n('uncertain'),pending:n('pending'),cancelled:n('cancelled'),recovered:r.executions.filter(e=>e.recovered).length,
    received:inside.filter(f=>f.type==='event').length,duplicates:kind('duplicate'),refused:kind('signature rejected'),attempts:inside.filter(f=>f.type==='attempt'||f.type==='receipt').length}}
 }
@@ -44,7 +44,7 @@ function ledger(r:Record_,m:Metrics):Claim[]{
  add('window','The report covers '+duration(m.time.elapsedMs)+'.',m.time.elapsedMs,'window end minus window start',r.facts.filter(f=>f.type==='window').map(f=>f.id),r.facts.some(f=>f.type==='window')?undefined:'DERIVED')
  add('time-active',m.time.activeMs?'Recorded work took '+duration(m.time.activeMs)+'.':'No work was recorded.',m.time.activeMs,'union of recorded work intervals inside the window',spans('active'),'DERIVED')
  add('time-scheduled',m.time.scheduledMs?'Scheduled waits took '+duration(m.time.scheduledMs)+'.':'No scheduled waits.',m.time.scheduledMs,'union of waits for a retry or timer, minus recorded work',spans('scheduled'),'DERIVED')
- add('time-waiting',m.time.waitingMs?'Waiting for a person took '+duration(m.time.waitingMs)+'.':'Nothing waited for a person.',m.time.waitingMs,'union of unresolved time, minus work and scheduled waits',spans('waiting'),'DERIVED')
+ add('time-waiting',m.time.unresolvedMs?'Something waited for a person for '+duration(m.time.unresolvedMs)+(m.time.unresolvedMs>m.time.waitingMs?', '+duration(m.time.unresolvedMs-m.time.waitingMs)+' of it alongside other activity.':'.'):'Nothing waited for a person.',m.time.unresolvedMs,'union of time with an unresolved item, including overlaps',spans('waiting'),'DERIVED')
  add('time-idle',m.time.idleMs?'Nothing was recorded for '+duration(m.time.idleMs)+'.':'No idle time.',m.time.idleMs,'elapsed minus work, scheduled waits and waiting for a person',[],'DERIVED')
  if(events.length)add('received',plural(c.received,'event')+' accepted after a signature check.',c.received,'count of event records',events)
  add('executions',plural(c.executions,one,many)+' ran or waited.',c.executions,'count of '+many,r.executions.flatMap(e=>e.facts),'DERIVED')

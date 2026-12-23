@@ -34,6 +34,7 @@ details[open] summary{margin-bottom:10px}
 .strip svg{width:100%;height:72px;color:#162630;fill:currentColor}
 .strip figcaption{font:bold 15px/1.25 Georgia,serif;margin-top:10px}
 .platform main section>div:has(h3){padding:12px 0;border-top:1px solid var(--edge)}
+.platform aside button{white-space:normal;overflow-wrap:anywhere}
 .platform aside a,.shell aside a{font-size:14px}
 @media(max-width:800px){.welcome{display:flex;gap:22px;align-items:stretch}.welcome section{width:100%}nav button{flex:none}nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}nav button{font-size:13px;white-space:normal;padding:6px 4px;margin:0;gap:5px}.platform header .actions{max-width:100%}}
 @media print{.mast .actions{display:none}.edition details>*{display:block}.edition details::details-content{content-visibility:visible}.strip figure{box-shadow:none}}

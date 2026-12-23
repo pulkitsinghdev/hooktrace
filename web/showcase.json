@@ -11,6 +11,7 @@
    "activeMs": 2265595,
    "scheduledMs": 19427879,
    "waitingMs": 0,
+   "unresolvedMs": 0,
    "idleMs": 142329
   },
   "counts": {
@@ -51,7 +52,7 @@
    "statement": "Nothing waited for a person.",
    "trust": "DERIVED",
    "confidence": "high",
-   "calculation": "union of unresolved time, minus work and scheduled waits"
+   "calculation": "union of time with an unresolved item, including overlaps"
   },
   {
    "statement": "Nothing was recorded for 2 min 22 s.",
@@ -105,5 +106,5 @@
   "open": 1,
   "performed": 0
  },
- "digest": "342d5d3fcb26326b51805f5c834b51d9fc3fbb3e253f0ebaee7faa8bcdd5c0c7"
+ "digest": "d103f475f44ba3d9dddce64ce3285ce4e1337d3e411f580d3f852ece94d43651"
 }

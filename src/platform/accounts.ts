@@ -13,7 +13,7 @@ export const anyLogin=(o:Options)=>o.accounts==='email'?email:loginName
 const ms=28800000
 
 export function accounts(app:Express,o:Options,room:ReturnType<typeof capacity>){
- const {db}=o,secure=o.origin.startsWith('https:'),cookie=secure?'__Host-ht_session':'ht_session'
+ const {db}=o,secure=o.origin.startsWith('https:'),cookie=secure?'__Host-ht_session':'ht_local_session'
  const perIp=limiter(20),signups=limiter(10,3600),perLogin=limiter(10,900),mails=limiter(4,3600)
  const name=anyLogin(o)
  const ip=(req:Request)=>(o.clientIp&&req.get(o.clientIp))||req.socket.remoteAddress||'unknown'

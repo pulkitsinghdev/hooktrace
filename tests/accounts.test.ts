@@ -18,7 +18,7 @@ it('requires a verified mailbox before the first session',async()=>{
  expect(r.cookie).toBe('');expect(s.mails).toHaveLength(1);expect(s.mails[0].to).toBe(login)
  expect((await post('/account/login',{login,password:passphrase},403)).data.code).toBe('unverified')
  const token=link('verify')
- expect((await post('/account/verify',{token,password:passphrase})).cookie).toMatch(/^ht_session=[a-f0-9]{64}$/)
+ expect((await post('/account/verify',{token,password:passphrase})).cookie).toMatch(/^ht_local_session=[a-f0-9]{64}$/)
  await post('/account/verify',{token,password:passphrase},410)
 })
 it('does not let someone who registered another address keep its password',async()=>{
@@ -52,7 +52,7 @@ it('expires links',async()=>{
  await post('/account/reset',{token:link('reset'),password:'a different passphrase'},410)
 })
 it('issues a new session at each sign-in and ignores a planted one',async()=>{
- const login=fresh(),first=await member(login),planted='ht_session='+'a'.repeat(64)
+ const login=fresh(),first=await member(login),planted='ht_local_session='+'a'.repeat(64)
  const next=(await s.call('/account/login',planted,{login,password:passphrase},200,{'x-test-ip':'2.2.2.2'})).cookie
  expect(next).not.toBe(planted);expect(next).not.toBe(first);await s.call('/workspace',planted,undefined,401)
 })

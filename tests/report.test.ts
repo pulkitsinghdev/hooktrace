@@ -61,3 +61,10 @@ it('escapes hostile text in exports and keeps private values out of the public p
  for(const secret of ['rivate','event:e','attempt:j','2026-01-01',full.manifest.report,...r.facts.map(f=>f.digest)])expect(text).not.toContain(secret)
  const {digest,...body}=shared;expect(digest).toBe(createHash('sha256').update(canonical(body)).digest('hex'));expect(shared.completeness).toBe('has gaps')
 })
+it('says that something waited for a person even when other work overlapped the wait',()=>{
+ const r=base();r.spans=[span('scheduled',10,40),span('waiting',20,30)]
+ const b=build(r),claim=b.ledger.find(c=>c.id==='time-waiting')!
+ expect(b.metrics.time).toMatchObject({waitingMs:0,unresolvedMs:600000});expect(claim.statement).toBe('Something waited for a person for 10 min, 10 min of it alongside other activity.')
+ r.spans=[span('waiting',20,30)];expect(build(r).ledger.find(c=>c.id==='time-waiting')!.statement).toBe('Something waited for a person for 10 min.')
+ r.spans=[];expect(build(r).ledger.find(c=>c.id==='time-waiting')!.statement).toBe('Nothing waited for a person.')
+})

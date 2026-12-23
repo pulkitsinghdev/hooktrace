@@ -3,7 +3,7 @@ import type {Report} from './types.ts'
 
 const md=(v:unknown)=>String(v).replace(/[\r\n]+/g,' ').replace(/[\\`*_{}[\]()<>|#!~&]/g,'\\$&')
 const html=(v:unknown)=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
-const names={elapsedMs:'Elapsed',activeMs:'Working',scheduledMs:'Scheduled waits',waitingMs:'Waiting for a person',idleMs:'Idle'} as const
+const names={elapsedMs:'Elapsed',activeMs:'Working',scheduledMs:'Scheduled waits',waitingMs:'Waiting only for a person',idleMs:'Idle',unresolvedMs:'Any item waiting for a person, overlaps included'} as const
 type Block={title:string,rows:string[][],empty:string}
 function blocks(r:Report):Block[]{
  return [

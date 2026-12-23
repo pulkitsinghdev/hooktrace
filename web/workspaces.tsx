@@ -13,6 +13,7 @@ const advice:Record<Job['state'],string>={queued:'Waiting to be sent.',sending:'
 const replayable=(s:Job['state'])=>['dead','uncertain','delivered','cancelled'].includes(s)
 const kb=(n:number)=>n<1024?n+' B':n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1)+' MB'
 const hashParts=()=>{const [name,token='']=location.hash.slice(1).split('=');return {name,token}}
+const oneTime=['verify','reset','invite','forgot']
 const publicPage=()=>links.find(([id])=>id===hashParts().name)?.[0]
 function Copy({text}:{text:string}){
  const [done,set]=useState(false)
@@ -51,7 +52,7 @@ export function Workspaces(){
  const [tab,go]=useState(0),[busy,setBusy]=useState(false),[loading,wait]=useState(true),[notice,note]=useState(''),[secret,show]=useState<Secret>(),[version,bump]=useState(0)
  const [shown,display]=useState<PublicPage|undefined>(publicPage),[filter,setFilter]=useState(''),gen=useRef(0)
  // One-time links arrive in the fragment, which browsers never send to a server. The address bar is cleared at once.
- const [link]=useState(()=>{const {name,token}=hashParts();return ['verify','reset','invite','forgot'].includes(name)?{kind:name as 'verify'|'reset'|'invite'|'forgot',token}:undefined}),[invite,setInvite]=useState(link?.kind==='invite'?link.token:'')
+ const [link]=useState(()=>{const {name,token}=hashParts();return oneTime.includes(name)?{kind:name as 'verify'|'reset'|'invite'|'forgot',token}:undefined}),[invite,setInvite]=useState(link?.kind==='invite'?link.token:'')
  const path='workspace/'+space,owner=data?.role==='owner',operator=owner||data?.role==='operator'
  const reload=useCallback(async(selected:string)=>{
   const id=++gen.current
@@ -65,7 +66,8 @@ export function Workspaces(){
  },[])
  useEffect(()=>{
   if(link)history.replaceState(null,'',location.pathname)
-  const moved=()=>{display(publicPage());scrollTo(0,0)}
+  // A one-time link opened in this same tab changes only the fragment, so the page starts again to read it.
+  const moved=()=>{if(oneTime.includes(hashParts().name))location.reload();else{display(publicPage());scrollTo(0,0)}}
   addEventListener('hashchange',moved)
   void reload('');return ()=>{gen.current++;removeEventListener('hashchange',moved)}
  },[reload,link])

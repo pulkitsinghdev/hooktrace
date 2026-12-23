@@ -12,7 +12,7 @@ const config:Config={accounts:'email',signup:'open',accessCode:true,captcha:'sit
 it('labels a simulated night and never credits it to agents',()=>{
  const html=renderToStaticMarkup(<Night report={simulate(scenarios.map(s=>s.id))}/>)
  expect(html).toContain('SYNTHETIC PLAYGROUND DATA');expect(html).toContain('SIMULATED');expect(html).not.toContain('Your agents worked')
- for(const part of ['Trust Ledger','Night Shift Comic','Recovery Replay','Needs your decision','Handovers','Waiting for a person','Idle'])expect(html).toContain(part)
+ for(const part of ['Trust Ledger','Night Shift Comic','Recovery Replay','Needs your decision','Handovers','Waiting only for a person','Idle'])expect(html).toContain(part)
  expect(html).toContain('data-scene="uncertain"')
 })
 it('presents the real run with its limits and no private identifiers',()=>{

@@ -15,7 +15,7 @@ export type Performed={at:string,by:string,title:string,facts:string[]}
 // Everything a report is computed from. The same record always builds the same report.
 export type Record_={source:{kind:SourceKind,label:string},window:{from:string,to:string},noun:{one:string,many:string},gaps:string[],
  facts:Fact[],spans:Span[],executions:Execution[],handovers:Handover[],recoveries:Recovery[],proposed:Action[],performed:Performed[],notes:string[]}
-export type Metrics={time:{elapsedMs:number,activeMs:number,scheduledMs:number,waitingMs:number,idleMs:number},
+export type Metrics={time:{elapsedMs:number,activeMs:number,scheduledMs:number,waitingMs:number,unresolvedMs:number,idleMs:number},
  counts:{executions:number,successful:number,failed:number,uncertain:number,pending:number,cancelled:number,recovered:number,received:number,duplicates:number,refused:number,attempts:number}}
 export type Claim={id:string,statement:string,trust:Trust,confidence:'high'|'medium'|'low',completeness:number,calculation:string,value:number|string|null,facts:string[],factCount:number}
 export type Scene='arrivals'|'delivery'|'duplicate'|'refused'|'retry'|'dead-letter'|'uncertain'|'interrupted'|'recovery'|'handover'|'diagnosis'|'quiet'|'shift-end'
