@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-spec = importlib.util.spec_from_file_location("native_run", Path(__file__).with_name("run.py"))
+spec = importlib.util.spec_from_file_location("native_run", Path(__file__).parents[2] / "scripts/night-native/run.py")
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 

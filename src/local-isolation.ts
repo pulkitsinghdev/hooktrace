@@ -9,6 +9,8 @@ import {defaultLocalModel,localContext,localModelSchema,verifyGemmaRuntimeLayout
 const namespace = '/run/netns/hooktrace-audit'
 const supervisorPid = '/run/netns/hooktrace-supervisor-pid'
 const endpoint = '127.0.0.1:11434'
+// Plain HTTP is safe here because the address is loopback inside a network namespace with no other interface.
+const endpointUrl = 'http://127.0.0.1:11434'
 const fail = (why: string): never => { throw new Error('Local audit blocked: ' + why) }
 function selected(model: string) {
   if (!localModelSchema.safeParse(model).success) fail('unsupported local model')
@@ -137,7 +139,7 @@ export function localChildEnv(home: string, model: string): NodeJS.ProcessEnv {
   return {
     PATH:'/usr/local/bin:/usr/bin:/bin', HOME:home, TMPDIR:join(home,'tmp'),
     XDG_CONFIG_HOME:join(home,'config'), XDG_CACHE_HOME:join(home,'cache'), XDG_DATA_HOME:join(home,'data'),
-    LANG:'C.UTF-8', OLLAMA_HOST:endpoint, OLLAMA_BASE_URL:'http://' + endpoint, OLLAMA_NO_CLOUD:'1',
+    LANG:'C.UTF-8', OLLAMA_HOST:endpoint, OLLAMA_BASE_URL:endpointUrl, OLLAMA_NO_CLOUD:'1',
     OLLAMA_NUM_PARALLEL:'1', OLLAMA_MAX_LOADED_MODELS:'1',
     TIRION_OFFLINE:'1', TIRION_BUILD_PROVIDER_PROFILE:'ollama', TIRION_BUILD_BASE_MODEL:model,
     NO_COLOR:'1', NO_PROXY:'127.0.0.1,localhost,::1', DO_NOT_TRACK:'1'

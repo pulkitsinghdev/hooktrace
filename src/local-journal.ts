@@ -3,6 +3,7 @@
  * mixups/corruption; this is not authentication against a malicious writer or rollback.
  * Restore/clone/delete of the DB invalidates exactly-once claims across that boundary.
  */
+import {byText} from './order.ts'
 import {createHash,randomUUID} from 'node:crypto'
 import {closeSync,constants,fsyncSync,lstatSync,mkdirSync,openSync,realpathSync} from 'node:fs'
 import {dirname,join,resolve} from 'node:path'
@@ -31,7 +32,7 @@ function canonical(value:unknown,depth=0):string{
   return '['+fields.join(',')+']'
  }
  if(typeof value!=='object'||(Object.getPrototypeOf(value)!==Object.prototype&&Object.getPrototypeOf(value)!==null))throw Error('Expected plain JSON journal data')
- return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical((value as Record<string,unknown>)[k],depth+1)).join(',')+'}'
+ return '{'+Object.keys(value).sort(byText).map(k=>JSON.stringify(k)+':'+canonical((value as Record<string,unknown>)[k],depth+1)).join(',')+'}'
 }
 const hash=(s:string)=>createHash('sha256').update(s,'utf8').digest('hex')
 export const journalDigest=(value:unknown)=>hash(canonical(value))

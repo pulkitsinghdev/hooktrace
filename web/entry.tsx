@@ -64,8 +64,8 @@ export function Entry({config,link,invited,entered,children}:{config:Config,link
  {mode==='register'&&config.accessCode&&<label>Access code<input required name="code" maxLength={200} autoComplete="off"/></label>}
  {mode==='register'&&email&&<label><input type="checkbox" name="terms" required/> I accept the <a href="#terms">beta terms</a> and <a href="#acceptable-use">acceptable use policy</a>, and have read the <a href="#privacy">privacy notice</a>.</label>}
  {mode==='register'&&config.captcha&&<Captcha key={round} site={config.captcha} done={challenge}/>}
- <button disabled={busy||mode==='register'&&!!config.captcha&&!token}>{busy?'Working…':mode==='register'?'Register':mode==='forgot'?'Send link':mode==='reset'?'Save password':mode==='verify'?'Verify and sign in':'Sign in'}</button></form>}
+ <button type="submit" disabled={busy||mode==='register'&&!!config.captcha&&!token}>{busy?'Working…':mode==='register'?'Register':mode==='forgot'?'Send link':mode==='reset'?'Save password':mode==='verify'?'Verify and sign in':'Sign in'}</button></form>}
  <div role="status">{note}</div>
- {mode!=='login'&&<button onClick={move('login')}>Sign in instead</button>}{mode!=='register'&&open&&<button onClick={move('register')}>Create an account</button>}{email&&mode!=='forgot'&&<button onClick={move('forgot')}>Forgot password or lost link</button>}</section>{children}<Footer/></main>
+ {mode!=='login'&&<button type="button" onClick={move('login')}>Sign in instead</button>}{mode!=='register'&&open&&<button type="button" onClick={move('register')}>Create an account</button>}{email&&mode!=='forgot'&&<button type="button" onClick={move('forgot')}>Forgot password or lost link</button>}</section>{children}<Footer/></main>
 }
 export {Password}

@@ -73,7 +73,7 @@ export function Repair({run,controls}:Props){
  <pre className="bad">− {run.proposal.before}</pre><pre className="good">+ {run.proposal.after}</pre>
  <p>Preserve one credit per stable event ID. Check eight HTTP and SQLite scenarios. Live acceptance also requires a matching Cloud gate.</p>
  {run.approval&&<p>Reviewed {run.approval.at}</p>}
- {run.state==='Awaiting approval'&&controls&&!controls.snapshot&&run.meta.mode==='demo'&&<button disabled={controls.pending||!!controls.settings?.running}
+ {run.state==='Awaiting approval'&&controls&&!controls.snapshot&&run.meta.mode==='demo'&&<button type="button" disabled={controls.pending||!!controls.settings?.running}
  onClick={()=>controls.perform('jobs',{action:'approve',id:run.meta.id,digest:run.proposal?.digest})}>Approve reference comparison and continue</button>}</Panel>}
  <Panel title={'Worker · '+(w?.kind??'pending')}><p>{w?.reason}</p><p>Receipt · {w?w.ok?'completed':'failed or incomplete':run.state?.includes('Uncertain')?'unresolved':'not recorded'}</p><p>Session {w?.session??'—'} · exit {w?.exit??'—'}</p>
  <code>Base {w?.base||'—'}<br/>SHA-256 {w?.digest||'—'}</code><p>Files changed · {w?.files.join(', ')||'none recorded'}</p>

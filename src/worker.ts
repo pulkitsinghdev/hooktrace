@@ -5,9 +5,10 @@ import {tmpdir} from 'node:os'
 import {createHash} from 'node:crypto'
 import {z} from 'zod'
 import {claim,read,save} from './store.ts'
+import {executable} from './executable.ts'
 
 export function git(args:string[],cwd=process.cwd()){
- return execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:15000}).trim()
+ return execFileSync(executable('git'),args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:15000}).trim()
 }
 export function revision(){
  try{return git(['rev-parse','HEAD'])}catch{return 'unversioned'}
