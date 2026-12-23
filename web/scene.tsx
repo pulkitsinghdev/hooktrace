@@ -76,7 +76,7 @@ export function envelopes(p:Place,t:number){
  return out
 }
 export function Scene(){
- const canvas=useRef<HTMLCanvasElement>(null),[playing,play]=useState(()=>!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),moving=useRef(playing)
+ const canvas=useRef<HTMLCanvasElement>(null),[playing,play]=useState(()=>!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),moving=useRef(playing)
  useEffect(()=>{moving.current=playing},[playing])
  useEffect(()=>{
   const el=canvas.current,ctx=el?.getContext('2d')
