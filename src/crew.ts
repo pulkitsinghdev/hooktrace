@@ -225,6 +225,9 @@ export async function crew(id:string,deps:Deps,{drill=false}={}){
    const modules=join(tree,'node_modules'), cache=mkdtempSync(join(tmpdir(),'hooktrace-pycache-'))
    const unlink=()=>{if(lstatSync(modules,{throwIfNoEntry:false})?.isSymbolicLink())rmSync(modules)}
    unlink()
+   // Ignored files are not in the reviewed diff, so none may reach the checks. The branch test proves git acts on the job's worktree.
+   if(!onBranch(tree,id,read('findings').base))throw Error('Worktree branch moved')
+   git(['clean','-ffdXq'],tree)
    symlinkSync(resolve(deps.repo,'node_modules'),modules,'junction')
    try{
      // Checks execute code the model may have written, so they get the same small environment.

@@ -125,6 +125,23 @@ describe('night crew',()=>{
    expect(tirion.mock.calls.filter(([args])=>args.includes('workspace'))).toHaveLength(1)
    expect(saved('checkpoint').phase).toBe('finished')
  })
+ it('removes ignored files from the worktree, and only there, before the checks',async()=>{
+   const {id,repo,deps,tirion}=fixture()
+   writeFileSync(join(repo,'node_modules','kept.js'),'')
+   const session=tirion.getMockImplementation()!
+   tirion.mockImplementation((args,options)=>{
+     if(args.includes('workspace')){
+       mkdirSync(join(options.cwd,'node_modules'))
+       writeFileSync(join(options.cwd,'node_modules','planted.js'),'')
+     }
+     return session(args,options)
+   })
+   const seen:boolean[]=[]
+   deps.check=(_program,_args,{cwd})=>{seen.push(existsSync(join(cwd,'node_modules','planted.js')));return 0}
+   await expect(crew(id,deps)).resolves.toMatchObject({gate:{status:'OK'}})
+   expect(seen).toEqual([false,false])
+   expect(existsSync(join(repo,'node_modules','kept.js'))).toBe(true)
+ })
  it('returns the saved results of a finished job without running anything',async()=>{
    const {id,deps,tirion,publish,log,sonar}=fixture()
    const first=await crew(id,deps)
