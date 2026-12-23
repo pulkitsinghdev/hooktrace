@@ -116,7 +116,7 @@ it('claims at most three calls and five request slots durably in order',()=>{
 })
 it('checks individual provider attempts and rejects a retry, an extra request or a routing change',()=>{
  const row={sequence:1,attempt:1,response_accepted:true,settlement:'settled',requested_provider:'openai_codex',
-   provider_profile:'chatgpt',served_model:'gpt-6.3-astra',requested_service_tier:'standard',reasoning_effort:'medium'}
+   provider_profile:'chatgpt',served_model:'hosted-test-model',requested_service_tier:'standard',reasoning_effort:'medium'}
  function native(records:object[]){
    return JSON.stringify({turn_ids:['turn'],usage:{turn:{provider_request_attempts:records.length,provider_requests:records}}})
  }

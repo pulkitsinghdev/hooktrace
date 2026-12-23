@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {create,folder,read} from '../src/store.ts'
 import {vi} from 'vitest'
-import {finishWorker,codingExecutable,git,source,checkCandidate,empty,parseResult,receipt} from '../src/worker.ts'
+import {finishWorker,hostedModel,codingExecutable,git,source,checkCandidate,empty,parseResult,receipt} from '../src/worker.ts'
 
 describe('isolated candidate',()=>{
  const green='approved\n'
@@ -50,12 +50,19 @@ describe('isolated candidate',()=>{
  })
 })
 
-const price={billing:'subscription',provider_profile:'chatgpt',provider:'openai_codex',model:'gpt-6.3-astra'}
+const price={billing:'subscription',provider_profile:'chatgpt',provider:'openai_codex',model:'hosted-test-model'}
 const valid={outcome:{status:'completed'},exit_code:0,provider:price.provider,effective_model:price.model,
  sandbox_degraded:false,approval_bypass:false,usage:{pricing_status:[price]}}
 const parse=(changes:object)=>parseResult(JSON.stringify({...valid,...changes}))
 
 describe('Tirion result-json',()=>{
+ it('refuses every hosted result while no hosted model is configured',()=>{
+   expect(parse({})).not.toBeNull()
+   try{
+     vi.stubEnv('HOOKTRACE_HOSTED_MODEL','');expect(parse({})).toBeNull();expect(parse({effective_model:''})).toBeNull();expect(hostedModel).toThrow('HOOKTRACE_HOSTED_MODEL')
+     vi.stubEnv('HOOKTRACE_HOSTED_MODEL','another-model');expect(parse({})).toBeNull();expect(hostedModel()).toBe('another-model')
+   }finally{vi.unstubAllEnvs()}
+ })
  it('keeps only validated metadata and an optional native session',()=>{
    const metadata=parse({session_id:'sess_test-123',response:'private',outcome:{status:'completed',text:'private'},
      usage:{pricing_status:[{...price,extra:'private'}]}})

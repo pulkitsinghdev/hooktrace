@@ -9,7 +9,7 @@ import {grade,names} from '../src/policy.mjs'
 import {runStage,verify,report} from '../src/roles.ts'
 
 const turn={input_tokens:120,cached_input_tokens:35,output_tokens:12,provider_request_attempts:1}
-const price={billing:'subscription',provider_profile:'chatgpt',provider:'openai_codex',model:'gpt-6.3-astra'}
+const price={billing:'subscription',provider_profile:'chatgpt',provider:'openai_codex',model:'hosted-test-model'}
 function output(answer:object,changes:object={}){
  return JSON.stringify({session_id:'sess_'+('finding' in answer?'first':'second'),outcome:{status:'completed'},exit_code:0,
    provider:price.provider,effective_model:price.model,sandbox_degraded:false,approval_bypass:false,
