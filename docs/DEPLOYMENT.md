@@ -1,5 +1,7 @@
 # Guided publication
 
+This guide covers reviewed static playground snapshots. Keep both local listeners private. The [workspace runbook](LOCAL-PLATFORM.md) covers the single-owner local deployment and restore procedure.
+
 ## 1. Confirm local readiness
 
 ~~~powershell

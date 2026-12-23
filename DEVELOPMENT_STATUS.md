@@ -1,11 +1,39 @@
 # HookTrace verification status
 
-This is a local release candidate. The [provenance audit](docs/PROVENANCE.md) distinguishes the original sample from later Tirion work.
+## Current state · 23 December 2026
+
+Branch codex/morning-report-v1. Local only. Nothing on this branch has been pushed, merged, deployed or analyzed by CI or SonarQube Cloud. Public main remains 7fad8fc. Sections after this one are dated history and describe the revision they name.
+
+| Check on this checkpoint | Observed result |
+| --- | --- |
+| Tests | 198 passed across 17 files, none skipped, on Linux with Node 22.22.1 |
+| TypeScript, ESLint, production build, preflight | Passed |
+| Policy | 40 assertions passed |
+| Recovery drill | Passed. The first process exited by SIGKILL during scenarios, a new process resumed there and the job finished as "reference only" with no failed checks. Completed stages ran once and only scenarios started twice. |
+
+**Verified by automated local tests** on in-memory PGlite: registration, sign-in and logout, workspace roles and non-member denial, signed ingress with clock window and size limit, deduplication under concurrent sends, encrypted bodies, source key rotation and revocation, the delivery state machine, dead letters, replay with independent approval, forged-traffic isolation, bounded rejection records and username validation. Transport classification is tested over real loopback TLS sockets with a pre-shared key.
+
+**Implemented but not verified:** outbound delivery to a real HTTPS receiver with a public certificate, a successful TXT ownership check, DNS rebinding resistance end to end, on-disk restart, backup and restore of the workspace store, and print or PDF output.
+
+**Not implemented:** a PostgreSQL server (the store is embedded, single-process PGlite), row-level security, managed keys, master key or outbound secret rotation, email verification, password recovery, invitations, provider signature formats, notifications, automatic retention and any connection between Tirion agents and workspaces. Hosted model dispatch stays locked.
+
+**Known limits:** ingestion stops at 1,000 retained bodies until an owner deletes some. Replay needs an operator account separate from the approving owner. The Morning After covers only the latest 100 events and jobs. Rate limits are in memory and reset on restart. The master key is stored beside the database.
+
+### Corrections in this checkpoint
+
+- An undeclared fetch global in scripts/send-local.mjs failed ESLint. The recovery drill runs the same lint step, so it ended as rejected even though the checkpoint resumed. Both now pass.
+- Forged requests previously consumed a workspace quota shared with signed events and owner actions, and each wrote an audit row. Quotas are now charged after signature verification, event and owner quotas are separate, and rejection records are bounded.
+- Failures before any request byte is written are now retried. All 5xx responses are now held as uncertain. Previously they were resent automatically. HTTP 408 and 429 are still retried, with waits extended from seconds to minutes.
+- The sign-in form now accepts hyphens, matching the server.
+
+## Initial release candidate
+
+This was a local release candidate. The [provenance audit](docs/PROVENANCE.md) distinguishes the original sample from later Tirion work.
 
 | Check | Observed result |
 | --- | --- |
 | Windows policy | 40 assertions passed |
-| Latest local check | Omega preflight, TypeScript, lint and production build passed. Vitest reported 44 passed and 3 Windows skips out of 47. |
+| Local check at that revision | Omega preflight, TypeScript, lint and production build passed. Vitest reported 44 passed and 3 Windows skips out of 47. |
 | Agent tests | Nine offline cases exercised Omega with injected model outputs. The separate supervised audit used two live subscription requests, one per agent. |
 | Supervised audit | Omega persisted the diagnosis and passed it to the reviewer. The reviewer selected the conflict remedy. All eight reference scenarios passed. This audit made no coding call. |
 | Recovery | A separate instrumented demo stopped the real runner in the second webhook response callback. A new process reused the map and contract and repeated only the unfinished scenario stage. |
@@ -50,4 +78,4 @@ Developed locally on codex/morning-report-v1 from d3e5121. The existing Morning 
 - TypeScript, ESLint and production build passed. An initial parallel test run hit timing failures and exposed an approval-state regression. Restored checkpoint precedence and preserved older pending intents. The final run used VITEST_MAX_WORKERS=1 with npm test and passed 160 tests across 12 files without skips. No timeouts or dispatch limits changed.
 - Rendered React and Markdown against 23 persisted local audit jobs, including 17 completed, five failed and one uncertain. Verified the separate restart evidence and four representative JSON downloads. Windows loopback returned HTTP 200, an unrelated Origin received 403 and the listener was bound to 127.0.0.1. Browser PDF output still needs visual review.
 - The 43 private archive checksums passed. All 40 original smoke and night files matched their archived copies. No agent dispatch, public deployment or branch Cloud analysis was performed for this change.
-- [Phase 2 boundaries and delivery sequence](docs/HOSTED-ARCHITECTURE.md) are design work only. Public ingress, accounts, destinations and replay remain unimplemented.
+- [Phase 2 boundaries and delivery sequence](docs/HOSTED-ARCHITECTURE.md) were design work only at that revision. Local accounts, ingress, destinations and replay were added afterwards. See the current state above.

@@ -19,6 +19,7 @@
     "recovery": "node --import tsx src/recovery.ts",
     "night": "node --import tsx src/night.ts",
     "build": "vite build",
+    "platform": "node --import tsx src/platform/start.ts",
     "dashboard": "node --import tsx src/api.ts",
     "dev": "vite",
     "gate": "node --import tsx src/job.ts review",
@@ -30,9 +31,11 @@
     "local:drill": "node --import tsx src/local-audit.ts drill"
   },
   "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@future-agi/omega-core": "^1.7.0",
     "@future-agi/omega-sdk": "^1.7.0",
     "express": "^5.1.0",
+    "ipaddr.js": "2.3.0",
     "lucide-react": "^0.544.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

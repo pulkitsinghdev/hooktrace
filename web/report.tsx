@@ -1,3 +1,4 @@
+import {Edition,localStory,storyMarkdown} from './edition.tsx'
 import {useState} from 'react'
 import {Activity,ArrowRight,ClipboardList,FileDown,FileJson,History,Printer,ShieldCheck,Sunrise,Users} from 'lucide-react'
 import type {Run,useEvidence} from './data.ts'
@@ -8,7 +9,7 @@ function Fields({items}:{items:[string,string][]}){
  return <dl className="report-fields">{items.map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 }
 function download(run:Run){
- const url=URL.createObjectURL(new Blob([reportMarkdown(run)],{type:'text/markdown;charset=utf-8'}))
+ const url=URL.createObjectURL(new Blob([storyMarkdown(localStory(run))+'\n\n'+reportMarkdown(run)],{type:'text/markdown;charset=utf-8'}))
  const link=document.createElement('a')
  link.href=url
  link.download='hooktrace-'+run.meta.id+'-private.md'
@@ -27,7 +28,7 @@ function Timeline({entries}:{entries:ReturnType<typeof handover>['timeline']}){
 export function Report({run,controls}:{run:Run,controls?:ReturnType<typeof useEvidence>}){
  const h=handover(run)
  const tone=/fail|cancel|interrupt|uncertain|unverified/i.test(h.state)?'bad':h.partial||h.state!=='Completed'?'wait':'good'
- return <article className="handover">
+ return <article className="handover"><Edition story={localStory(run)}/>
  <section className="report-intro">
  <div className="handover-bar"><small><Sunrise/> {h.partial?'Preliminary handover':'Run handover'} · Private</small>
  <b className={'run-status '+tone}>{h.state}</b></div>

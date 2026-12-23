@@ -31,6 +31,22 @@ function recovery(job:Meta,digest?:string){
  }catch{return []}
 }
 
+function schedule(meta:Meta){
+ const root=resolve('runs/local-native',meta.revision+'-night')
+ function load(file:string){
+  const p=resolve(root,file+'.json')
+  if(realpathSync(p)!==p||!lstatSync(p).isFile()||lstatSync(p).size>32768)throw Error('Invalid record')
+  return JSON.parse(readFileSync(p,'utf8'))
+ }
+ try{
+  const end=z.object({revision:z.literal(meta.revision),jobs:z.array(z.uuid()).max(100),elapsed_seconds:z.number().positive()}).parse(load('finished'))
+  const i=end.jobs.indexOf(meta.id)
+  if(i<0)return
+  const w=z.object({interval_seconds:z.int().positive(),minimum_seconds:z.int().positive()}).parse(load('window'))
+  return {cycle:i+1,interval:w.interval_seconds,scheduled:w.minimum_seconds,elapsed:end.elapsed_seconds}
+ }catch{return}
+}
+
 export function nativeEvidence(meta:Meta,directory=localDirectory):Run{
  const {snapshots,turns}=inspectJournal(directory,meta.id,meta.revision)
  const data=seed.parse(snapshots.get('measurements'))
@@ -45,7 +61,7 @@ export function nativeEvidence(meta:Meta,directory=localDirectory):Run{
  const agents:NonNullable<Run['agents']>=[]
  const issues:string[]=[]
  const answers:unknown[]=[]
- for(const {intent,receipt} of turns){
+ for(const {intent,receipt,receiptDigest} of turns){
   if(intent.measurementDigest!==journalDigest(scenarios)||intent.model!==data.model)throw Error('Mismatched measurements')
   const name=intent.role
   const link={name,target:name==='diagnosis'?'remediation':'final',started:intent.startedAt}
@@ -62,7 +78,7 @@ export function nativeEvidence(meta:Meta,directory=localDirectory):Run{
   if(answer&&'decision' in answer&&answer.decision!==(expected==='duplicate-credit'?'recommend-idempotency':expected==='no-fault-observed'?'no-change':'block'))
    issues.push('Review disagrees with the measured finding.')
   answers.push(answer)
-  agents.push({...link,state:'Recorded',answer,completed:receipt.completedAt,usage:{provider_request_attempts:r.attempts}})
+  agents.push({...link,receiptDigest,priorReceiptDigest:intent.priorReceiptDigest,started:r.startedAt,ended:r.endedAt,state:'Recorded',answer,completed:receipt.completedAt,usage:{provider_request_attempts:r.attempts}})
   history.push({event:'receipt',at:receipt.completedAt,detail:name})
  }
  const order=['input','diagnosis','remediation','final']
@@ -94,6 +110,6 @@ export function nativeEvidence(meta:Meta,directory=localDirectory):Run{
  const hold=agents.some(a=>a.answer?.finding==='uncertain'||a.answer?.decision==='block')
  const state=uncertain?'Uncertain · review required':issues.length?'Failed':hold?'Human review':ended?'Completed':killed.length?'Interrupted':'Unfinished'
  return {meta,state,history,agents,scenarios,checkpoint:frontier,reused,canResume:false,
-  native:{fixture:data.fixture,model:data.model,ended,issues},incomplete:order.filter(x=>!frontier?.completed.includes(x)),
+  native:{schedule:schedule(meta),measurementHash:journalDigest(scenarios),fixture:data.fixture,model:data.model,ended,issues},incomplete:order.filter(x=>!frontier?.completed.includes(x)),
   invocationIntents:turns.length,observedAttempts:agents.reduce((s,a)=>s+(a.usage?.provider_request_attempts??0),0),accountingComplete:!uncertain}
 }
