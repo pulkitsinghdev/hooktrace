@@ -45,11 +45,13 @@ describe('native Omega agents over a mocked transport',()=>{
   const [a,b]=ask.mock.calls.map(([,text])=>text)
   expect(a+b).not.toContain('PRIVATE_TIMELINE_MARKER')
   expect(a).toContain('Sequential')
-  const firstPayload=JSON.parse(a.split('\n').at(-1)!)
-  const reviewPayload=JSON.parse(b.split('\n').at(-1)!)
+  const firstPayload=JSON.parse(a.split('\n')[1])
+  const reviewPayload=JSON.parse(b.split('\n')[1])
   expect(firstPayload).not.toHaveProperty('diagnosis')
   expect(reviewPayload).toMatchObject({measurementDigest:result.measurementDigest,diagnosisDigest:result.diagnosisDigest,
    diagnosis:{finding:'duplicate-credit'},rows:firstPayload.rows})
+  expect(a.split('\n').at(-1)).toBe('Passed: 5 of 8. Failed: Sequential, Concurrent, Crash and retry. Excess credits: 9. Answer:')
+  expect(b.split('\n').at(-1)).toBe('Passed: 5 of 8. Failed: Sequential, Concurrent, Crash and retry. Excess credits: 9. Finding: duplicate-credit. Answer:')
   expect(firstPayload.rows).toHaveLength(8)
   expect(firstPayload.observations).toEqual({passed:5,failures:['Sequential','Concurrent','Crash and retry'],excessCredits:9})
   expect(reviewPayload.observations).toEqual(firstPayload.observations)
@@ -60,16 +62,31 @@ describe('native Omega agents over a mocked transport',()=>{
  it('summarizes clean measurements without preselecting a finding or review',async()=>{
   const clean=baseline().map(row=>({...row,effects:row.expected,pass:true}))
   await runLocalOmega(clean,async(role,text)=>{
-   const task=JSON.parse(text.split('\n').at(-1)!)
+   const task=JSON.parse(text.split('\n')[1])
    expect(task.observations).toEqual({passed:8,failures:[],excessCredits:0})
    expect(task).not.toHaveProperty('decision')
    if(role==='diagnosis'){
     expect(task).not.toHaveProperty('diagnosis')
     return '{"finding":"no-fault-observed"}'
    }
+   expect(text.split('\n').at(-1)).toBe('Passed: 8 of 8. Failed: none. Excess credits: 0. Finding: no-fault-observed. Answer:')
    expect(task.diagnosis.finding).toBe('no-fault-observed')
    return '{"decision":"no-change"}'
   })
+ })
+ it('uses identical example sets across fixtures and rejects an actual conflicting review',async()=>{
+  const examples:string[]=[]
+  const clean=baseline().map(row=>({...row,effects:row.expected,pass:true}))
+  for(const rows of [baseline(),clean]){
+   const fixture:LocalAsk=async(role,text)=>{
+    examples.push(text.split('\n').slice(2,-1).join('\n'))
+    if(role==='diagnosis')return rows===clean?'{"finding":"no-fault-observed"}':'{"finding":"duplicate-credit"}'
+    return '{"decision":"recommend-idempotency"}'
+   }
+   if(rows===clean)await expect(runLocalOmega(rows,fixture)).rejects.toThrow(/contradicted/)
+   else await runLocalOmega(rows,fixture)
+  }
+  expect(examples.slice(2)).toEqual(examples.slice(0,2))
  })
  it('recovers at the native Omega role boundary and refuses mismatched evidence',async()=>{
   const rows=baseline(),checkpoints:LocalOmegaCheckpoint[]=[]

@@ -56,6 +56,16 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
     excessCredits:rows.reduce((sum,r)=>sum+Math.max(0,r.effects-r.expected),0),
   }
   const supported=confirmed(rows)?'duplicate-credit':rows.every(r=>r.pass)?'no-fault-observed':'uncertain'
+  // Identical examples for every job. Each role must select its own answer.
+  // Never include "supported", the fixture identity or a computed target label.
+  const facts='Passed: '+observations.passed+' of '+rows.length+
+    '. Failed: '+(observations.failures.join(', ')||'none')+
+    '. Excess credits: '+observations.excessCredits+'.'
+  const examples=[
+    'Passed: 7 of 8. Failed: Raw body. Excess credits: 0.',
+    'Passed: 5 of 8. Failed: Sequential, Concurrent, Crash and retry. Excess credits: 4.',
+    'Passed: 8 of 8. Failed: none. Excess credits: 0.',
+  ]
   const agents=[diagnostician,reviewer]
   const retry={maxAttempts:1}
   const definition=defineWorkflow({id:'hooktrace-local-audit',name:'Local audit with human remediation',steps:[
@@ -72,7 +82,13 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
       if(invoked.has(id))throw Error('Repeated local role')
       invoked.add(id)
       if(id==='diagnosis'&&input===measurementDigest&&!state.diagnosis){
-        const prompt=diagnostician.instructions+'\n'+JSON.stringify({measurementDigest,rows,observations})
+        const prompt=[diagnostician.instructions,JSON.stringify({measurementDigest,rows,observations}),
+          'Examples only. Use the measured case below.',
+          examples[0]+' Answer: {"finding":"uncertain"}',
+          examples[1]+' Answer: {"finding":"duplicate-credit"}',
+          examples[2]+' Answer: {"finding":"no-fault-observed"}',
+          'Measured case:',facts+' Answer:',
+        ].join('\n')
         const result=answer(await transport('diagnosis',prompt),finding)
         if(result.finding!=='uncertain'&&result.finding!==supported)throw Error('Diagnosis contradicted measurements')
         state.diagnosis=result
@@ -81,7 +97,13 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
         return {content:state.handoff}
       }
       if(id==='remediation'&&state.diagnosis&&state.handoff&&input===state.handoff&&!state.review){
-        const prompt=reviewer.instructions+'\n'+JSON.stringify({measurementDigest,diagnosisDigest:state.diagnosisDigest,rows,observations,diagnosis:state.diagnosis})
+        const prompt=[reviewer.instructions,JSON.stringify({measurementDigest,diagnosisDigest:state.diagnosisDigest,rows,observations,diagnosis:state.diagnosis}),
+          'Examples only. Check the measured case below against the diagnosis.',
+          examples[0]+' Finding: uncertain. Answer: {"decision":"block"}',
+          examples[1]+' Finding: duplicate-credit. Answer: {"decision":"recommend-idempotency"}',
+          examples[2]+' Finding: no-fault-observed. Answer: {"decision":"no-change"}',
+          'Measured case:',facts+' Finding: '+state.diagnosis.finding+'. Answer:',
+        ].join('\n')
         const result=answer(await transport('remediation',prompt),decision)
         const allowed=state.diagnosis.finding==='duplicate-credit'?'recommend-idempotency':state.diagnosis.finding==='no-fault-observed'?'no-change':'block'
         if(result.decision!=='block'&&result.decision!==allowed)throw Error('Review contradicted grounded diagnosis')
