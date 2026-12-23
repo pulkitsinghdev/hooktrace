@@ -48,6 +48,13 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
       throw Error('Unexpected or inconsistent measured scenario')
   }
   const measurementDigest=digest(rows)
+  // Project counts and failures from validated rows, without a fixture label
+  // or a preselected finding. Keep all eight rows for independent review.
+  const observations={
+    passed:rows.filter(r=>r.pass).length,
+    failures:rows.filter(r=>!r.pass).map(r=>r.name),
+    excessCredits:rows.reduce((sum,r)=>sum+Math.max(0,r.effects-r.expected),0),
+  }
   const supported=confirmed(rows)?'duplicate-credit':rows.every(r=>r.pass)?'no-fault-observed':'uncertain'
   const agents=[diagnostician,reviewer]
   const retry={maxAttempts:1}
@@ -65,7 +72,7 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
       if(invoked.has(id))throw Error('Repeated local role')
       invoked.add(id)
       if(id==='diagnosis'&&input===measurementDigest&&!state.diagnosis){
-        const prompt=diagnostician.instructions+'\n'+JSON.stringify({measurementDigest,rows})
+        const prompt=diagnostician.instructions+'\n'+JSON.stringify({measurementDigest,rows,observations})
         const result=answer(await transport('diagnosis',prompt),finding)
         if(result.finding!=='uncertain'&&result.finding!==supported)throw Error('Diagnosis contradicted measurements')
         state.diagnosis=result
@@ -74,7 +81,7 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
         return {content:state.handoff}
       }
       if(id==='remediation'&&state.diagnosis&&state.handoff&&input===state.handoff&&!state.review){
-        const prompt=reviewer.instructions+'\n'+JSON.stringify({measurementDigest,diagnosisDigest:state.diagnosisDigest,diagnosis:state.diagnosis,rows})
+        const prompt=reviewer.instructions+'\n'+JSON.stringify({measurementDigest,diagnosisDigest:state.diagnosisDigest,rows,observations,diagnosis:state.diagnosis})
         const result=answer(await transport('remediation',prompt),decision)
         const allowed=state.diagnosis.finding==='duplicate-credit'?'recommend-idempotency':state.diagnosis.finding==='no-fault-observed'?'no-change':'block'
         if(result.decision!=='block'&&result.decision!==allowed)throw Error('Review contradicted grounded diagnosis')

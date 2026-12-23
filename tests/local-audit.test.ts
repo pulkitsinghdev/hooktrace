@@ -51,8 +51,25 @@ describe('native Omega agents over a mocked transport',()=>{
   expect(reviewPayload).toMatchObject({measurementDigest:result.measurementDigest,diagnosisDigest:result.diagnosisDigest,
    diagnosis:{finding:'duplicate-credit'},rows:firstPayload.rows})
   expect(firstPayload.rows).toHaveLength(8)
+  expect(firstPayload.observations).toEqual({passed:5,failures:['Sequential','Concurrent','Crash and retry'],excessCredits:9})
+  expect(reviewPayload.observations).toEqual(firstPayload.observations)
+  expect(reviewPayload).not.toHaveProperty('decision')
   expect(result).toMatchObject({diagnosis:{finding:'duplicate-credit'},review:{decision:'recommend-idempotency'}})
   for(const value of [result.measurementDigest,result.diagnosisDigest])expect(value).toMatch(/^[a-f0-9]{64}$/)
+ })
+ it('summarizes clean measurements without preselecting a finding or review',async()=>{
+  const clean=baseline().map(row=>({...row,effects:row.expected,pass:true}))
+  await runLocalOmega(clean,async(role,text)=>{
+   const task=JSON.parse(text.split('\n').at(-1)!)
+   expect(task.observations).toEqual({passed:8,failures:[],excessCredits:0})
+   expect(task).not.toHaveProperty('decision')
+   if(role==='diagnosis'){
+    expect(task).not.toHaveProperty('diagnosis')
+    return '{"finding":"no-fault-observed"}'
+   }
+   expect(task.diagnosis.finding).toBe('no-fault-observed')
+   return '{"decision":"no-change"}'
+  })
  })
  it('recovers at the native Omega role boundary and refuses mismatched evidence',async()=>{
   const rows=baseline(),checkpoints:LocalOmegaCheckpoint[]=[]

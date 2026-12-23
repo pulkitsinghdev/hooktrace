@@ -94,7 +94,7 @@ export function localArgs(model:LocalModel):string[]{
   return ['--instructions-file','audit.md','--prompt','-','--mode','build','--format','result-json','--build-provider-profile','ollama',
     '--build-base-model',localModelSchema.parse(model),'--max-model-requests','1','--max-output-tokens','128',
     '--access','manual','--deny-tool','*','--no-subagents','--no-memory-auto-save','--allow-network=deny',
-    '--prompt-permission-mode','fail-on-ask','--shell-sandbox','required','--timeout','120']
+    '--prompt-permission-mode','fail-on-ask','--shell-sandbox','required','--timeout','180']
 }
 
 const maxBytes=512*1024
@@ -163,7 +163,10 @@ export function prepareNativeChat(body:Record<string,unknown>,model:LocalModel,p
     if(opts.num_ctx!==undefined&&opts.num_ctx!==contextLimit&&opts.num_ctx!==32768)throw Error('Unexpected Gemma context setting')
   }else if(opts.num_ctx!==undefined&&opts.num_ctx!==contextLimit)throw Error('Unexpected context setting')
   const schema=role&&model===defaultLocalModel?auditFormat(role):undefined
-  return JSON.stringify({...body,model,format:schema,options:{...opts,num_ctx:contextLimit,num_predict:outputLimit,...(schema?{temperature:0}:{})},
+  // Keep every Tirion instruction and the exact signed-off task once. Put the
+  // measurement question after the CLI's context so it is the last user turn.
+  const ordered=wrapped?[...messages.slice(0,3),...messages.slice(4),messages[3]]:messages
+  return JSON.stringify({...body,model,messages:ordered,format:schema,options:{...opts,num_ctx:contextLimit,num_predict:outputLimit,...(schema?{temperature:0}:{})},
     ...(pin.family==='gemma3'?{think:false}:{})})
 }
 function forward(path:string,method:string,payload:string|undefined,signal:AbortSignal):Promise<IncomingMessage>{
@@ -226,7 +229,7 @@ async function openGate(model:LocalModel,prompt:string|null,role?:LocalRole){
     const addr=server.address()
     if(!addr||typeof addr==='string')throw Error('Missing local gateway')
     const url='http://127.0.0.1:'+addr.port
-    return {url,arm(){if(armed||invalid||prompt===null)throw Error('Unsafe preflight');armed=true;clearTimeout(lifetime);lifetime=setTimeout(()=>abort.abort(),125_000)},
+    return {url,arm(){if(armed||invalid||prompt===null)throw Error('Unsafe preflight');armed=true;clearTimeout(lifetime);lifetime=setTimeout(()=>abort.abort(),185_000)},
       verifyReadOnly(){if(armed||invalid)throw Error('Unrecognized preflight traffic')},
       confirm(r:ReturnType<typeof parseLocalResult>){
         if(invalid)throw Error('Unrecognized local traffic')
@@ -369,7 +372,7 @@ print('witness-only')
         if(prompt===null)throw Error('Preflight cannot dispatch')
         assertLocalIsolation()
         gate.arm()
-        const receipt=parseLocalResult(await run(bin,args,env,cwd,123000,prompt),model,prompt)
+        const receipt=parseLocalResult(await run(bin,args,env,cwd,183000,prompt),model,prompt)
         return {...receipt,...gate.confirm(receipt)}
       }})
     }finally{gate.close()}
