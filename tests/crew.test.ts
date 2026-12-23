@@ -1,16 +1,17 @@
 import {describe,expect,it,onTestFinished,vi} from 'vitest'
 import {existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join,resolve} from 'node:path'
+import {dirname,join,resolve} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
 import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
-import {crew,liveDeps,project,type Deps} from '../src/crew.ts'
+import {crew,liveDeps,parseArgs,project,type Deps} from '../src/crew.ts'
 import {git} from '../src/worker.ts'
 
 const url='https://github.com/example/hooktrace/pull/9'
-function fixture(options:{stale?:boolean,choice?:string,extra?:string,check?:number,decision?:string,pending?:boolean}={}){
+function fixture(options:{stale?:boolean,choice?:string,extra?:string,check?:number,decision?:string,pending?:boolean,prGate?:string}={}){
+ const state={moved:false}
  const repo=mkdtempSync(join(tmpdir(),'hooktrace-crew-test-'))
  onTestFinished(()=>rmSync(repo,{recursive:true,force:true}))
  mkdirSync(join(repo,'src'))
@@ -30,20 +31,27 @@ function fixture(options:{stale?:boolean,choice?:string,extra?:string,check?:num
    let answer:unknown='done'
    if(args.includes('workspace')){
      writeFileSync(join(cwd,'src','a.ts'),'const a=1\n')
-     if(options.extra)writeFileSync(join(cwd,options.extra),'x\n')
+     if(options.extra){
+       mkdirSync(dirname(join(cwd,options.extra)),{recursive:true})
+       writeFileSync(join(cwd,options.extra),'x\n')
+     }
    }else answer=prompt.startsWith('Choose')?{file:options.choice??'src/a.ts',rule:'ts:S1',reason:'scout-only-reason'}:
      {decision:options.decision??'accept',reason:'looks right'}
    return {status:0,stdout:JSON.stringify({session_id:'sess_test',outcome:{status:'completed'},final_text:JSON.stringify(answer),
      usage:{turn:{provider_request_attempts:1}}})}
  })
- const publish=vi.fn<Deps['publish']>(()=>url)
+ // The first pull request is number 9, the next one 10.
+ let opened=0
+ const publish=vi.fn<Deps['publish']>(()=>url.replace(/9$/,String(9+opened++)))
  const sonar:Deps['sonar']=async path=>{
    if(path.startsWith('project_analyses'))return {analyses:[{key:'A1',revision:options.stale?'0'.repeat(40):base}]}
-   if(path.startsWith('qualitygates'))return {projectStatus:{status:'OK',conditions:[]}}
+   if(path.startsWith('qualitygates'))return {projectStatus:options.prGate&&path.endsWith('pullRequest=9')?{status:options.prGate,conditions:[
+     {status:'ERROR',metricKey:'new_coverage',actualValue:'0.0',errorThreshold:'80'},{status:'OK',metricKey:'new_violations'}]}:{status:'OK',conditions:[]}}
+   if(path.includes('pullRequest=9'))return {paging:{total:1},issues:[{key:'P1',rule:'py:S2',component:project+':src/a.ts',line:7,message:'Tainted path'}]}
    if(path.startsWith('issues'))return {paging:{total:1},issues:[{key:'I1',rule:'ts:S1',severity:'MAJOR',type:'CODE_SMELL',
      component:project+':src/a.ts',line:1,message:'Use const'}]}
-   const commit=publish.mock.calls.length?git(['rev-parse','refs/heads/crew/'+id],repo):''
-   return {pullRequests:[{key:'9',commit:{sha:options.pending?base:commit}}]}
+   return {pullRequests:publish.mock.calls.map(([request],i)=>({key:String(9+i),
+     commit:{sha:options.pending||state.moved?base:git(['rev-parse','refs/heads/'+request.branch],repo)}}))}
  }
  const read=vi.fn(sonar)
  const deps:Deps={repo,model:'test-model',sonar:read,tirion,publish,check:vi.fn(()=>options.check??0),
@@ -51,7 +59,13 @@ function fixture(options:{stale?:boolean,choice?:string,extra?:string,check?:num
  const dir=join(repo,'runs','crew',id)
  const saved=(step:string)=>JSON.parse(readFileSync(join(dir,step+'.json'),'utf8'))
  const log=():{step:string,event:string,detail:string}[]=>readFileSync(join(dir,'log.jsonl'),'utf8').trim().split('\n').map(line=>JSON.parse(line))
- return {id,repo,dir,deps,tirion,publish,prompts,saved,log,sonar:read}
+ return {id,repo,dir,deps,tirion,publish,prompts,saved,log,sonar:read,state}
+}
+// Finishes one job, and names a second one that can follow it.
+async function finished(options:Parameters<typeof fixture>[0]={prGate:'ERROR'}){
+ const first=fixture(options)
+ await crew(first.id,first.deps)
+ return {...first,next:randomUUID()}
 }
 
 describe('night crew',()=>{
@@ -152,6 +166,53 @@ describe('night crew',()=>{
    await expect(crew(id,deps)).resolves.toEqual(first)
    expect(calls()).toEqual(made)
    expect(log().slice(before)).toEqual([expect.objectContaining({step:'workflow',event:'finished'})])
+ })
+ it('gives the next job the lessons of a rejected one, and it opens its own pull request',async()=>{
+   const {id,next,repo,deps,publish,prompts,saved}=await finished()
+   expect(saved('lessons')).toEqual({url:null,conditions:[],issues:[]})
+   await expect(crew(next,deps,{after:id})).resolves.toMatchObject({publish:{url:url.replace(/9$/,'10')},gate:{status:'OK'}})
+   const [scout,fix,review]=prompts.slice(3)
+   for(const prompt of [scout,fix,review]){
+     expect(prompt).toContain('"conditions":[{"metric":"new_coverage","actual":"0.0","limit":"80"}]')
+     expect(prompt).toContain('"issues":[{"rule":"py:S2","file":"src/a.ts","line":7,"message":"Tainted path"}]')
+   }
+   expect(fix).toContain('An earlier attempt was rejected')
+   expect(fix).toContain('+const a=1')
+   expect(fix).toContain('tests/native/test_<name>.py')
+   expect(publish.mock.calls[0][0].body).not.toContain(url)
+   expect(publish.mock.calls[1][0]).toMatchObject({branch:'crew/'+next,cwd:join(repo,'runs','crew',next,'worktree')})
+   expect(publish.mock.calls[1][0].body).toContain(url)
+ })
+ it.each([['OK',{}],['PENDING',{pending:true}]])('does not follow a job whose gate is %s',async(status,options)=>{
+   const {id,next,repo,deps,tirion,saved}=await finished(options)
+   expect(saved('gate').status).toBe(status)
+   await expect(crew(next,deps,{after:id})).rejects.toThrow('no failed quality gate')
+   expect(tirion).toHaveBeenCalledTimes(3)
+   expect(existsSync(join(repo,'runs','crew',next))).toBe(false)
+ })
+ it('does not follow an unfinished job',async()=>{
+   const {id,deps}=fixture({decision:'reject'})
+   await expect(crew(id,deps)).rejects.toThrow('no pull request')
+   await expect(crew(randomUUID(),deps,{after:id})).rejects.toThrow('not finished')
+ })
+ it('does not learn from an analysis of another commit',async()=>{
+   const {id,next,deps,tirion,state}=await finished()
+   state.moved=true
+   await expect(crew(next,deps,{after:id})).rejects.toThrow('analysed another commit')
+   expect(tirion).toHaveBeenCalledTimes(3)
+ })
+ it('resumes a follow-up job without naming the earlier one again',async()=>{
+   const {id,next,deps,tirion,publish,prompts}=await finished()
+   await expect(crew(next,deps,{after:id,drill:true})).rejects.toThrow('killed')
+   await expect(crew(next,deps)).resolves.toMatchObject({gate:{status:'OK'}})
+   expect(tirion.mock.calls.filter(([args])=>args.includes('workspace'))).toHaveLength(2)
+   expect(prompts.at(-1)).toContain('new_coverage')
+   expect(publish.mock.calls[1][0].body).toContain(url)
+ })
+ it('runs a changed Python test with the checks',async()=>{
+   const {id,deps}=fixture({extra:'tests/native/test_a.py'})
+   await crew(id,deps)
+   expect(deps.check).toHaveBeenCalledWith('python3',['-IB','tests/native/test_a.py'],expect.anything())
  })
  it('never repeats a fix session that started and saved no result',async()=>{
    const {id,deps,tirion}=fixture()
@@ -263,18 +324,26 @@ describe('live dependencies',()=>{
 })
 
 describe('command line',()=>{
- const usage='Error: Usage: npm run crew'
+ const job=randomUUID()
  it.each([
-   [['--bogus'],usage],[['--drill','now'],usage],[['--resume'],usage],[['--resume',randomUUID(),'--drill'],usage],
-   [['--resume','../escape'],'Invalid UUID'],[['--resume',randomUUID()],'Error: Unknown job']
- ])('refuses %j before anything starts',(args,message)=>{
+   [[],{drill:false}],[['--drill'],{drill:true}],[['--resume',job],{resume:job,drill:false}],
+   [['--after',job],{drill:false,after:job}],[['--drill','--after',job],{drill:true,after:job}],[['--after',job,'--drill'],{drill:true,after:job}]
+ ])('reads %j',(args,parsed)=>expect(parseArgs(args)).toEqual(parsed))
+ it.each([
+   ['--bogus'],['--drill','now'],['--drill','--resume',job],['--resume'],['--resume',job,'--drill'],
+   ['--after'],['--after',job,'--after',job]
+ ])('refuses %j with the usage',(...args)=>expect(()=>parseArgs(args)).toThrow('Usage: npm run crew'))
+ it.each([['--resume','../escape'],['--after','../escape']])('refuses the job ID in %j',(...args)=>
+   expect(()=>parseArgs(args)).toThrow('Invalid UUID'))
+ // One real process, to prove the script itself refuses. Loading it can take 20 seconds.
+ it('refuses an unknown job before anything starts',()=>{
    const cwd=mkdtempSync(join(tmpdir(),'hooktrace-crew-cli-'))
    onTestFinished(()=>rmSync(cwd,{recursive:true,force:true}))
    const tsx=pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href
-   const run=spawnSync(process.execPath,['--import',tsx,resolve('src/crew.ts'),...args],
-     {cwd,env:{PATH:process.env.PATH},encoding:'utf8',timeout:20000})
+   const run=spawnSync(process.execPath,['--import',tsx,resolve('src/crew.ts'),'--resume',randomUUID()],
+     {cwd,env:{PATH:process.env.PATH},encoding:'utf8',timeout:25000})
    expect(run.status).toBe(1)
-   expect(run.stderr).toContain(message)
+   expect(run.stderr).toContain('Error: Unknown job')
    // The job ID is printed only once a job is about to start.
    expect(run.stdout).toBe('')
    expect(readdirSync(cwd)).toEqual([])
