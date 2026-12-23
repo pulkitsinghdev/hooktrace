@@ -40,3 +40,12 @@ it('refuses unsigned, stale and unknown requests',async()=>{
   expect(await (await fetch(root+'/health')).json()).toEqual({ok:true,accepted:1,repeated:1,refused:2,failedOnPurpose:0});expect(await (await fetch(root+'/.well-known/hooktrace.txt')).text()).toBe('hooktrace=c')
  }finally{http.close();http.closeAllConnections()}
 })
+it('serves several destinations at once',async()=>{
+ const http=(await import('node:http')).createServer(receiver({challenge:'c1,c2',secret:'k1,k2'})).listen(0,'127.0.0.1');await once(http,'listening')
+ const root='http://127.0.0.1:'+(http.address() as {port:number}).port,now=String(Math.floor(Date.now()/1000))
+ const post=(id:string,key:string)=>fetch(root+'/hooks/ok',{method:'POST',body:'x',headers:{'ht-id':id,'ht-time':now,'ht-signature':mac(key,now,id,Buffer.from('x'))}}).then(r=>r.status)
+ try{
+  expect([await post('1','k1'),await post('2','k2'),await post('3','k3'),await post('4','k1,k2'),await post('5','')]).toEqual([200,200,401,401,401])
+  expect(await (await fetch(root+'/.well-known/hooktrace.txt')).text()).toBe('hooktrace=c1\nhooktrace=c2')
+ }finally{http.close();http.closeAllConnections()}
+})

@@ -50,7 +50,7 @@ Use a disposable mailbox and the [staging receiver](../render.receiver.yaml), wh
 
 1. Register, read the email, verify, sign out and sign in again. Reset the password once.
 2. Create a workspace and a generic source.
-3. Deploy the receiver. Add the destination `https://RECEIVER/hooks/ok` with the file method. Put its challenge and secret into the receiver settings, then enable it.
+3. Deploy the receiver. Add the destination `https://RECEIVER/hooks/ok` with the file method. Put its challenge and secret into the receiver settings, then enable it. Both settings accept a comma-separated list, so all the test destinations can be set up together.
 4. Send a valid event, the same event again and one with a wrong secret. Expect 202, 200 and 401.
 5. Confirm the delivery, its attempt record and the receiver's count at `/health`.
 6. Repeat with `/hooks/busy-once` (retry), `/hooks/reject` (dead letter) and `/hooks/silent` (uncertain). Replay one of them.

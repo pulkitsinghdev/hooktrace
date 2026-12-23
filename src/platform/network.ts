@@ -82,7 +82,8 @@ export async function verified(target:Target,policy:Policy,dns:Dns=systemDns,ove
  try{
   if(target.method==='dns')return (await dns.txt('_hooktrace.'+url.hostname)).some(v=>equal(v,expected))
   const reply=await exchange({url:url.origin+wellKnown,method:'GET',headers:{accept:'text/plain'}},await resolved(url.hostname,dns),overrides)
-  return reply.status===200&&equal(reply.text.trim(),expected)
+  // One line per destination, so several destinations can share a host.
+  return reply.status===200&&reply.text.split('\n').some(line=>equal(line.trim(),expected))
  }catch{return false}
 }
 export type Message=Target&{key:string,id:string,body:Buffer,media?:string|null,kind?:string|null,provider?:string}

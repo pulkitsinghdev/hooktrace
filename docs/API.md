@@ -43,7 +43,7 @@ HookTrace sends the original body with `ht-id`, `ht-time`, `ht-signature`, `Idem
 | 5xx, or no answer after data was sent | Uncertain. Retried only if you marked the receiver as idempotent. |
 | Anything else, including redirects | Stopped as a dead letter |
 
-Waits start near 30 seconds and grow with jitter. Retries stop at your attempt limit (1 to 8) or after 24 hours. Prove ownership with a TXT record at `_hooktrace.HOST` or a file at `/.well-known/hooktrace.txt`. Both contain `hooktrace=CHALLENGE`.
+Waits start near 30 seconds and grow with jitter. Retries stop at your attempt limit (1 to 8) or after 24 hours. Prove ownership with a TXT record at `_hooktrace.HOST` or a file at `/.well-known/hooktrace.txt`. Both contain `hooktrace=CHALLENGE`. If several destinations share a host, add one TXT record or one line in the file for each.
 
 ## Accounts
 

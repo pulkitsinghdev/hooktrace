@@ -100,6 +100,10 @@ it('proves ownership with an HTTPS file',async()=>{
  expect(await verified(target,{},dns(),wire())).toBe(true)
  status=404;expect(await verified(target,{},dns(),wire())).toBe(false)
  status=200;file='hooktrace=wrong';expect(await verified(target,{},dns(),wire())).toBe(false)
+ // Several destinations can share one host, so the file holds one line for each of them.
+ const own='hooktrace='+target.challenge
+ for(const good of ['hooktrace=other\n'+own,own+'\r\nhooktrace=other\r\n']){file=good;expect(await verified(target,{},dns(),wire())).toBe(true)}
+ for(const bad of [own+'x\nhooktrace=other','x'+own,'hooktrace=\n'+target.challenge,'hooktrace=other '+own,'']){file=bad;expect(await verified(target,{},dns(),wire())).toBe(false)}
  expect(await verified(target,{},dns({addresses:async()=>['127.0.0.1']}),wire())).toBe(false)
 })
 it('rejects an untrusted certificate and one for another host before sending',async()=>{
