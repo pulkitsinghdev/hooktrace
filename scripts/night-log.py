@@ -1,13 +1,20 @@
 # Builds runs/night-shift.log from the private archive of the 23 December 2026 run. It only reads the archive.
 import hashlib,json,os,re,sys
 from datetime import datetime,timedelta,timezone
-A,OUT=sys.argv[1],sys.argv[2]
+# Both arguments must stay in this repository's runs/ folder, and archived names must stay in the archive.
+RUNS=os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)),os.pardir,'runs'))
+def inside(base,path):
+    full=os.path.realpath(path)
+    if not full.startswith(base+os.sep):sys.exit('Path must be inside '+base+': '+path)
+    return full
+A,OUT=inside(RUNS,sys.argv[1]),inside(RUNS,sys.argv[2])
+M=lambda p:inside(A,os.path.join(A,p))
 ist=timezone(timedelta(hours=5,minutes=30))
-J=lambda p:json.load(open(os.path.join(A,p)))
+J=lambda p:json.load(open(M(p)))
 T=lambda s:datetime.fromisoformat(s.replace('Z','+00:00'))
 sha=lambda p:hashlib.sha256(open(p,'rb').read()).hexdigest()
-for line in open(os.path.join(A,'SHA256SUMS')):
-    h,p=line.split(maxsplit=1);assert sha(os.path.join(A,p.strip().lstrip('*')))==h,p
+for line in open(M('SHA256SUMS')):
+    h,p=line.split(maxsplit=1);assert sha(M(p.strip().lstrip('*')))==h,p
 start,window,end=J('night/start.json'),J('night/window.json'),J('night/finished.json')
 rev=start['revision'];assert rev==end['revision'];out=[];ev=[]
 def add(t,text):ev.append((T(t),text))
@@ -15,8 +22,8 @@ hms=lambda s:'%dh %02dm %02ds'%(s//3600,s%3600//60,s%60)
 add(start['started'],'RUN      started, revision '+rev[:12]);add(window['utc'],'RUN      six-hour window opened. One audit every 30 minutes')
 active=0;sessions=0;last=None;gaps=[]
 for n in range(13):
-    name='night/cycle-%02d'%n;c=J(name+'.json');log=open(os.path.join(A,name+'.log')).read()
-    assert sha(os.path.join(A,name+'.log'))==c['log_sha256'] and c['job']==end['jobs'][n]
+    name='night/cycle-%02d'%n;c=J(name+'.json');log=open(M(name+'.log')).read()
+    assert sha(M(name+'.log'))==c['log_sha256'] and c['job']==end['jobs'][n]
     d,r=c['roles']['diagnosis'],c['roles']['remediation'];assert r['prior']==d['receipt'] and d['session']!=r['session']
     v=json.loads(re.search(r'^\{.*^\}',log,re.S|re.M).group(0))['verdict'];tag='cycle %02d'%n
     add(d['start'],f"{tag} DIAGNOSIS agent started. Receiver fixture: {c['fixture']}")
@@ -26,7 +33,7 @@ for n in range(13):
     add(c['completed'],f"{tag} SAVED    job {c['job'][:8]}")
     active+=sum((T(x['finish'])-T(x['start'])).total_seconds() for x in (d,r));sessions+=2
 add(end['completed'],'RUN      finished. 13 of 13 audits saved')
-b=J('smoke/before-resume.json');p=J('smoke/smoke-proof.json');bd=b['roles']['diagnosis'];res=open(os.path.join(A,'smoke/resumed.log')).read()
+b=J('smoke/before-resume.json');p=J('smoke/smoke-proof.json');bd=b['roles']['diagnosis'];res=open(M('smoke/resumed.log')).read()
 assert 'diagnosis reused committed receipt '+bd['session'] in res and b['exit']==-9 and p['recovered']==b['job']
 el=end['elapsed_seconds'];head=f'''HOOKTRACE NIGHT SHIFT RUN LOG
 Built from the original run records by scripts/night-log.py. Nothing here was typed by hand.
@@ -67,8 +74,8 @@ PULL-THE-PLUG TEST (before the window opened, not counted above)
 
 EVIDENCE
 The private archive has 43 files, all matching their recorded SHA-256. Hash of its checksum list:
-{sha(os.path.join(A,'SHA256SUMS'))}
+{sha(M('SHA256SUMS'))}
 Session names and raw model text stay private. Receipts are shown by the first 16 characters of their SHA-256.
 '''
 open(OUT,'w').write(head+body+tail)
-json.dump({'log':'runs/night-shift.log','sha256':sha(OUT),'revision':rev,'archiveChecksumListSha256':sha(os.path.join(A,'SHA256SUMS')),'archiveFiles':43,'started':start['started'],'finished':end['completed'],'elapsedSeconds':el,'agentSeconds':round(active,3),'agentSessions':sessions,'cycles':13},open(os.path.join(os.path.dirname(OUT),'night-shift.manifest.json'),'w'),indent=1)
+json.dump({'log':'runs/night-shift.log','sha256':sha(OUT),'revision':rev,'archiveChecksumListSha256':sha(M('SHA256SUMS')),'archiveFiles':43,'started':start['started'],'finished':end['completed'],'elapsedSeconds':el,'agentSeconds':round(active,3),'agentSessions':sessions,'cycles':13},open(inside(RUNS,os.path.join(os.path.dirname(OUT),'night-shift.manifest.json')),'w'),indent=1)
