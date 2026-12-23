@@ -1,30 +1,32 @@
-# HookTrace verification status
+# Status
 
 ## Current state · 23 December 2026
 
-Branch codex/morning-report-v1. Local only. Nothing on this branch has been pushed, merged, deployed or analyzed by CI or SonarQube Cloud. Public main remains 7fad8fc. Sections after this one are dated history and describe the revision they name.
+Branch `codex/morning-report-v1`. The hosted beta is ready to deploy and **is not deployed**. No public address has been tested. Sections after this one are dated history and describe the revision they name.
 
-| Check on this checkpoint | Observed result |
+| Check on this revision | Result |
 | --- | --- |
-| Tests | 198 passed across 17 files, none skipped, on Linux with Node 22.22.1 |
-| TypeScript, ESLint, production build, preflight | Passed |
-| Policy | 40 assertions passed |
-| Recovery drill | Passed. The first process exited by SIGKILL during scenarios, a new process resumed there and the job finished as "reference only" with no failed checks. Completed stages ran once and only scenarios started twice. |
+| Clean install and complete test suite | 385 tests passed in 31 files, none skipped, on Linux with Node 22.22.1 |
+| Types, lint, production build, preflight | Passed |
+| Policy and recovery drill | 40 policy checks passed. The drill was killed with SIGKILL during the scenarios, resumed there in a new process and repeated no completed stage. |
+| Coverage | 82% of lines, 69% of branches. Separate child processes are not counted. |
+| Archived evidence | Every file matches its recorded SHA-256 |
 
-**Verified by automated local tests** on in-memory PGlite: registration, sign-in and logout, workspace roles and non-member denial, signed ingress with clock window and size limit, deduplication under concurrent sends, encrypted bodies, source key rotation and revocation, the delivery state machine, dead letters, replay with independent approval, forged-traffic isolation, bounded rejection records and username validation. Transport classification is tested over real loopback TLS sockets with a pre-shared key.
+**Tested with a real PostgreSQL 17 server:** row policies between workspaces, migrations from version 1, a worker killed with SIGKILL after sending, two workers sharing a queue, lost database connections, a database restart under the running service, encrypted backup, and restore into a second database.
 
-**Implemented but not verified:** outbound delivery to a real HTTPS receiver with a public certificate, a successful TXT ownership check, DNS rebinding resistance end to end, on-disk restart, backup and restore of the workspace store, and print or PDF output.
+**Tested over real TLS sockets on this computer:** signing, address pinning, name checks, timeouts and the staging receiver, with a test certificate authority.
 
-**Not implemented:** a PostgreSQL server (the store is embedded, single-process PGlite), row-level security, managed keys, master key or outbound secret rotation, email verification, password recovery, invitations, provider signature formats, notifications, automatic retention and any connection between Tirion agents and workspaces. Hosted model dispatch stays locked.
+**Tested in a browser on this computer:** registration, email verification, sources, destinations, signed events, retries, dead letters, uncertain outcomes, replay, incidents, reports, settings and the playground, at desktop width and at 375 px. Email was captured, DNS and the receiver were simulated.
 
-**Known limits:** ingestion stops at 1,000 retained bodies until an owner deletes some. Replay needs an operator account separate from the approving owner. The Morning After covers only the latest 100 events and jobs. Rate limits are in memory and reset on restart. The master key is stored beside the database.
+**Not tested yet:**
 
-### Corrections in this checkpoint
+- any public deployment, the live email provider, or delivery over the internet to a public certificate
+- live GitHub and Stripe accounts. Signatures are tested with fixtures.
+- the incident diagnosis task with a live local model
+- password reset, accepting an invitation and deletion through the browser. The server side is tested.
+- printing to PDF, screen readers, and load beyond the automated tests
 
-- An undeclared fetch global in scripts/send-local.mjs failed ESLint. The recovery drill runs the same lint step, so it ended as rejected even though the checkpoint resumed. Both now pass.
-- Forged requests previously consumed a workspace quota shared with signed events and owner actions, and each wrote an audit row. Quotas are now charged after signature verification, event and owner quotas are separate, and rejection records are bounded.
-- Failures before any request byte is written are now retried. All 5xx responses are now held as uncertain. Previously they were resent automatically. HTTP 408 and 429 are still retried, with waits extended from seconds to minutes.
-- The sign-in form now accepts hyphens, matching the server.
+**Security review on this revision.** An internal review of every public route found three gaps, now fixed: unlimited invitation email, reports that loaded a whole window of payloads into memory, and no command to remove an abusive account. No critical defect is known. This is not an independent audit. Open limits are listed in [SECURITY.md](SECURITY.md).
 
 ## Initial release candidate
 
@@ -57,7 +59,7 @@ The npm registry reported seven affected test-tool packages. Lockfile resolution
 
 The public baseline was 481e184d0e206d7a704d205898c7daac9cf5bfda. Its [second analysis](https://github.com/pulkitsinghdev/hooktrace/actions/runs/50987956360) passed the main gate after a supervised Tirion follow-up. The [chronology](runs/README.md) explains why this does not turn the incomplete first response into a successful one. Verify any later commit against its own Actions and Cloud results.
 
-The release adds configurable sample workspaces, measured per-delivery evidence, bound proposal review, a single-writer lease, checkpoint consistency checks, job control and JSON export. Codex made these changes. Local testing included an actual cancellation and resume, rejection of an incorrect approval, accepted reference comparison, retained earlier stages and report export. A separate operating-system kill interrupted a demo during SQLite work. The replacement runner reused the map and contract with identical hashes. Only scenarios ran twice. All eight final balances and HTTP outcomes passed. These were deterministic runs.
+The release adds configurable sample workspaces, measured per-delivery evidence, bound proposal review, a single-writer lease, checkpoint consistency checks, job control and JSON export.  Local testing included an actual cancellation and resume, rejection of an incorrect approval, accepted reference comparison, retained earlier stages and report export. A separate operating-system kill interrupted a demo during SQLite work. The replacement runner reused the map and contract with identical hashes. Only scenarios ran twice. All eight final balances and HTTP outcomes passed. These were deterministic runs.
 
 The locked install corrected a stale local test runner. The npm registry advisory audit reported zero vulnerabilities. The offline release tests cover the provider interlock, reservation order, receipt accounting, resume, approval, integration boundaries and server rendering. Windows directory link checks now use junctions.
 
@@ -78,4 +80,4 @@ Developed locally on codex/morning-report-v1 from d3e5121. The existing Morning 
 - TypeScript, ESLint and production build passed. An initial parallel test run hit timing failures and exposed an approval-state regression. Restored checkpoint precedence and preserved older pending intents. The final run used VITEST_MAX_WORKERS=1 with npm test and passed 160 tests across 12 files without skips. No timeouts or dispatch limits changed.
 - Rendered React and Markdown against 23 persisted local audit jobs, including 17 completed, five failed and one uncertain. Verified the separate restart evidence and four representative JSON downloads. Windows loopback returned HTTP 200, an unrelated Origin received 403 and the listener was bound to 127.0.0.1. Browser PDF output still needs visual review.
 - The 43 private archive checksums passed. All 40 original smoke and night files matched their archived copies. No agent dispatch, public deployment or branch Cloud analysis was performed for this change.
-- [Phase 2 boundaries and delivery sequence](docs/HOSTED-ARCHITECTURE.md) were design work only at that revision. Local accounts, ingress, destinations and replay were added afterwards. See the current state above.
+- Hosted boundaries and the delivery sequence were design work only at that revision. They were built afterwards. See the current state above.
