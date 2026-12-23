@@ -6,6 +6,7 @@ runs/*
 !runs/README.md
 !runs/night-shift.log
 !runs/night-shift.manifest.json
+!runs/repair-crew.log
 !runs/published/
 runs/published/*
 !runs/published/*.jsonl
@@ -16,6 +17,7 @@ coverage/
 *.db*
 *.log
 !runs/night-shift.log
+!runs/repair-crew.log
 *.pem
 *.key
 .vscode/
