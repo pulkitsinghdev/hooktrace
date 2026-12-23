@@ -1,0 +1,105 @@
+HOOKTRACE NIGHT SHIFT RUN LOG
+Built from the original run records by scripts/night-log.py. Nothing here was typed by hand.
+
+Started    2026-12-23 06:18:02 IST (00:48:02 UTC)
+Finished   2026-12-23 12:22:11 IST (06:52:11 UTC)
+Unattended 6h 03m 55s from the window opening to the end, on one computer
+Revision   d3e5121bd01a49a8cd9271692d4855752fea1d76
+
+WHAT RAN
+Omega ran a two-agent workflow every 30 minutes. Each cycle sent signed webhooks to a test receiver and measured the result.
+  DIAGNOSIS agent  reads the measurements and names the fault
+  REVIEW agent     receives the first agent's receipt and recommends an action
+Each agent was a separate Tirion session with a local model. No agent could edit code in this run.
+
+TIME, STATED PLAINLY
+  Agents at work     0h 37m 45s in 26 sessions
+  Everything else    5h 26m 10s: scheduled waits between cycles, setup and measurement
+  Human input        none is recorded between start and finish
+
+NOT CLAIMED
+  The agents did not work for six hours without a break. They worked in 13 scheduled cycles.
+  The receivers were test fixtures, not customer traffic. No code was changed. SonarQube was not part of this run.
+  The original records leave eligibility to the organisers: "submission_eligibility_verified": false
+
+EVENTS (IST, 23 December 2026)
+06:18:02  RUN      started, revision d3e5121bd01a
+06:18:15  RUN      six-hour window opened. One audit every 30 minutes
+06:18:37  cycle 00 DIAGNOSIS agent started. Receiver fixture: healthy
+06:20:19  cycle 00 DIAGNOSIS finished: no-fault-observed, count 0. Receipt d2e4960a7a68f75d
+06:20:31  cycle 00 HANDOFF  receipt d2e4960a7a68f75d passed on. REVIEW agent started
+06:22:15  cycle 00 REVIEW   finished: no-change. Receipt c75af5ebf41f4737
+06:22:17  cycle 00 SAVED    job ea582491
+06:49:10  cycle 01 DIAGNOSIS agent started. Receiver fixture: faulty
+06:50:35  cycle 01 DIAGNOSIS finished: duplicate-credit, count 9. Receipt e2931192cf2a06df
+06:50:44  cycle 01 HANDOFF  receipt e2931192cf2a06df passed on. REVIEW agent started
+06:52:10  cycle 01 REVIEW   finished: recommend-idempotency. Receipt c0896bce11f91d6b
+06:52:12  cycle 01 SAVED    job 2c8e1ebf
+07:19:09  cycle 02 DIAGNOSIS agent started. Receiver fixture: healthy
+07:20:34  cycle 02 DIAGNOSIS finished: no-fault-observed, count 0. Receipt ca7870874af6ddaa
+07:20:42  cycle 02 HANDOFF  receipt ca7870874af6ddaa passed on. REVIEW agent started
+07:22:10  cycle 02 REVIEW   finished: no-change. Receipt c1af52efa4e56b4a
+07:22:11  cycle 02 SAVED    job 7a2be188
+07:49:06  cycle 03 DIAGNOSIS agent started. Receiver fixture: faulty
+07:50:30  cycle 03 DIAGNOSIS finished: duplicate-credit, count 9. Receipt e9987a530f78a116
+07:50:39  cycle 03 HANDOFF  receipt e9987a530f78a116 passed on. REVIEW agent started
+07:52:06  cycle 03 REVIEW   finished: recommend-idempotency. Receipt 3f54177d5a451d6a
+07:52:08  cycle 03 SAVED    job ca62b2f8
+08:19:08  cycle 04 DIAGNOSIS agent started. Receiver fixture: healthy
+08:20:33  cycle 04 DIAGNOSIS finished: no-fault-observed, count 0. Receipt 2c1ada883ba691a9
+08:20:42  cycle 04 HANDOFF  receipt 2c1ada883ba691a9 passed on. REVIEW agent started
+08:22:10  cycle 04 REVIEW   finished: no-change. Receipt 2143ee303f230267
+08:22:11  cycle 04 SAVED    job bd5c81a2
+08:49:12  cycle 05 DIAGNOSIS agent started. Receiver fixture: faulty
+08:50:35  cycle 05 DIAGNOSIS finished: duplicate-credit, count 9. Receipt fd1fae8b802a9a89
+08:50:44  cycle 05 HANDOFF  receipt fd1fae8b802a9a89 passed on. REVIEW agent started
+08:52:11  cycle 05 REVIEW   finished: recommend-idempotency. Receipt e1de5fbdb4d17272
+08:52:13  cycle 05 SAVED    job 3503b9b6
+09:19:09  cycle 06 DIAGNOSIS agent started. Receiver fixture: healthy
+09:20:34  cycle 06 DIAGNOSIS finished: no-fault-observed, count 0. Receipt 837209bb94d1a9cd
+09:20:43  cycle 06 HANDOFF  receipt 837209bb94d1a9cd passed on. REVIEW agent started
+09:22:10  cycle 06 REVIEW   finished: no-change. Receipt 48ad114f01cf0283
+09:22:12  cycle 06 SAVED    job fe32d0ba
+09:49:09  cycle 07 DIAGNOSIS agent started. Receiver fixture: faulty
+09:50:33  cycle 07 DIAGNOSIS finished: duplicate-credit, count 9. Receipt 4b9c5d421ac937be
+09:50:43  cycle 07 HANDOFF  receipt 4b9c5d421ac937be passed on. REVIEW agent started
+09:52:10  cycle 07 REVIEW   finished: recommend-idempotency. Receipt bac8018002cf0054
+09:52:12  cycle 07 SAVED    job 1a0e9256
+10:19:08  cycle 08 DIAGNOSIS agent started. Receiver fixture: healthy
+10:20:35  cycle 08 DIAGNOSIS finished: no-fault-observed, count 0. Receipt 22e244fa8c1cc00f
+10:20:43  cycle 08 HANDOFF  receipt 22e244fa8c1cc00f passed on. REVIEW agent started
+10:22:09  cycle 08 REVIEW   finished: no-change. Receipt 0c8399299608f2e3
+10:22:11  cycle 08 SAVED    job 158b1f09
+10:49:09  cycle 09 DIAGNOSIS agent started. Receiver fixture: faulty
+10:50:33  cycle 09 DIAGNOSIS finished: duplicate-credit, count 9. Receipt b0b72a1552bc15bc
+10:50:43  cycle 09 HANDOFF  receipt b0b72a1552bc15bc passed on. REVIEW agent started
+10:52:10  cycle 09 REVIEW   finished: recommend-idempotency. Receipt 4ea1f85fbcf51600
+10:52:12  cycle 09 SAVED    job 779ac6d4
+11:19:07  cycle 10 DIAGNOSIS agent started. Receiver fixture: healthy
+11:20:32  cycle 10 DIAGNOSIS finished: no-fault-observed, count 0. Receipt 0ada3c0a67361282
+11:20:41  cycle 10 HANDOFF  receipt 0ada3c0a67361282 passed on. REVIEW agent started
+11:22:07  cycle 10 REVIEW   finished: no-change. Receipt 1940ea5180378591
+11:22:09  cycle 10 SAVED    job 11773cd5
+11:49:12  cycle 11 DIAGNOSIS agent started. Receiver fixture: faulty
+11:50:37  cycle 11 DIAGNOSIS finished: duplicate-credit, count 9. Receipt c28a5d17c1a4dcaa
+11:50:45  cycle 11 HANDOFF  receipt c28a5d17c1a4dcaa passed on. REVIEW agent started
+11:52:13  cycle 11 REVIEW   finished: recommend-idempotency. Receipt 8a813162e4b58c1f
+11:52:14  cycle 11 SAVED    job fcb44d24
+12:19:10  cycle 12 DIAGNOSIS agent started. Receiver fixture: healthy
+12:20:33  cycle 12 DIAGNOSIS finished: no-fault-observed, count 0. Receipt 64db6e5c5ed4d844
+12:20:42  cycle 12 HANDOFF  receipt 64db6e5c5ed4d844 passed on. REVIEW agent started
+12:22:09  cycle 12 REVIEW   finished: no-change. Receipt d68589137e2a3d84
+12:22:10  cycle 12 SAVED    job 0a3fa5d7
+12:22:11  RUN      finished. 13 of 13 audits saved
+
+PULL-THE-PLUG TEST (before the window opened, not counted above)
+06:13:02  job dcba9dfd DIAGNOSIS agent started
+06:14:37  job dcba9dfd DIAGNOSIS finished. Receipt ec814166ffacdb2f saved
+06:14:38  job dcba9dfd PROCESS KILLED, exit -9 (SIGKILL)
+06:16:28  job dcba9dfd finished by a new process
+          It logged "diagnosis reused committed receipt" and ran only the REVIEW agent.
+
+EVIDENCE
+The private archive has 43 files, all matching their recorded SHA-256. Hash of its checksum list:
+707c7198ca6baba622ef35a20bbf9b90a22d82d184cf0e4d065eb342cbfeeae9
+Session names and raw model text stay private. Receipts are shown by the first 16 characters of their SHA-256.
