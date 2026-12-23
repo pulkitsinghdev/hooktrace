@@ -60,11 +60,11 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
   // Never include "supported", the fixture identity or a computed target label.
   const facts='Passed: '+observations.passed+' of '+rows.length+
     '. Failed: '+(observations.failures.join(', ')||'none')+
-    '. Excess credits: '+observations.excessCredits+'.'
+    '. Excess credits (count): '+observations.excessCredits+'.'
   const examples=[
-    'Passed: 7 of 8. Failed: Raw body. Excess credits: 0.',
-    'Passed: 5 of 8. Failed: Sequential, Concurrent, Crash and retry. Excess credits: 4.',
-    'Passed: 8 of 8. Failed: none. Excess credits: 0.',
+    'Failed: unexpected failure.',
+    'Failed: Sequential, Concurrent, Crash and retry.',
+    'Failed: none.',
   ]
   const agents=[diagnostician,reviewer]
   const retry={maxAttempts:1}
@@ -83,10 +83,10 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
       invoked.add(id)
       if(id==='diagnosis'&&input===measurementDigest&&!state.diagnosis){
         const prompt=[diagnostician.instructions,JSON.stringify({measurementDigest,rows,observations}),
-          'Examples only. Use the measured case below.',
-          examples[0]+' Answer: {"count":0,"finding":"uncertain"}',
-          examples[1]+' Answer: {"count":4,"finding":"duplicate-credit"}',
-          examples[2]+' Answer: {"count":0,"finding":"no-fault-observed"}',
+          'Examples only. N stands for the measured excess credit count. Copy the integer from the final case.',
+          examples[0]+' Answer: {"count":N,"finding":"uncertain"}',
+          examples[1]+' Answer: {"count":N,"finding":"duplicate-credit"}',
+          examples[2]+' Answer: {"count":N,"finding":"no-fault-observed"}',
           'Measured case:',facts+' Answer:',
         ].join('\n')
         const result=answer(await transport('diagnosis',prompt),finding)
@@ -99,10 +99,10 @@ export async function runLocalOmega(measurements:unknown,ask:LocalAsk,options:Lo
       }
       if(id==='remediation'&&state.diagnosis&&state.handoff&&input===state.handoff&&!state.review){
         const prompt=[reviewer.instructions,JSON.stringify({measurementDigest,diagnosisDigest:state.diagnosisDigest,rows,observations,diagnosis:state.diagnosis}),
-          'Examples only. Check the measured case below against the diagnosis.',
-          examples[0]+' Finding: uncertain. Answer: {"count":0,"decision":"block"}',
-          examples[1]+' Finding: duplicate-credit. Answer: {"count":4,"decision":"recommend-idempotency"}',
-          examples[2]+' Finding: no-fault-observed. Answer: {"count":0,"decision":"no-change"}',
+          'Examples only. N stands for the measured excess credit count. Check the diagnosis and copy the integer from the final case.',
+          examples[0]+' Finding: uncertain. Answer: {"count":N,"decision":"block"}',
+          examples[1]+' Finding: duplicate-credit. Answer: {"count":N,"decision":"recommend-idempotency"}',
+          examples[2]+' Finding: no-fault-observed. Answer: {"count":N,"decision":"no-change"}',
           'Measured case:',facts+' Finding: '+state.diagnosis.finding+'. Answer:',
         ].join('\n')
         const result=answer(await transport('remediation',prompt),decision)

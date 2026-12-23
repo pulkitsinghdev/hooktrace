@@ -50,8 +50,8 @@ describe('native Omega agents over a mocked transport',()=>{
   expect(firstPayload).not.toHaveProperty('diagnosis')
   expect(reviewPayload).toMatchObject({measurementDigest:result.measurementDigest,diagnosisDigest:result.diagnosisDigest,
    diagnosis:{finding:'duplicate-credit'},rows:firstPayload.rows})
-  expect(a.split('\n').at(-1)).toBe('Passed: 5 of 8. Failed: Sequential, Concurrent, Crash and retry. Excess credits: 9. Answer:')
-  expect(b.split('\n').at(-1)).toBe('Passed: 5 of 8. Failed: Sequential, Concurrent, Crash and retry. Excess credits: 9. Finding: duplicate-credit. Answer:')
+  expect(a.split('\n').at(-1)).toBe('Passed: 5 of 8. Failed: Sequential, Concurrent, Crash and retry. Excess credits (count): 9. Answer:')
+  expect(b.split('\n').at(-1)).toBe('Passed: 5 of 8. Failed: Sequential, Concurrent, Crash and retry. Excess credits (count): 9. Finding: duplicate-credit. Answer:')
   expect(firstPayload.rows).toHaveLength(8)
   expect(firstPayload.observations).toEqual({passed:5,failures:['Sequential','Concurrent','Crash and retry'],excessCredits:9})
   expect(reviewPayload.observations).toEqual(firstPayload.observations)
@@ -69,7 +69,7 @@ describe('native Omega agents over a mocked transport',()=>{
     expect(task).not.toHaveProperty('diagnosis')
     return '{"count":0,"finding":"no-fault-observed"}'
    }
-   expect(text.split('\n').at(-1)).toBe('Passed: 8 of 8. Failed: none. Excess credits: 0. Finding: no-fault-observed. Answer:')
+   expect(text.split('\n').at(-1)).toBe('Passed: 8 of 8. Failed: none. Excess credits (count): 0. Finding: no-fault-observed. Answer:')
    expect(task.diagnosis.finding).toBe('no-fault-observed')
    return '{"count":0,"decision":"no-change"}'
   })
@@ -79,7 +79,10 @@ describe('native Omega agents over a mocked transport',()=>{
   const clean=baseline().map(row=>({...row,effects:row.expected,pass:true}))
   for(const rows of [baseline(),clean]){
    const fixture:LocalAsk=async(role,text)=>{
-    examples.push(text.split('\n').slice(2,-1).join('\n'))
+    const sample=text.split('\n').slice(2,-1).join('\n')
+    expect(sample).not.toMatch(/[0-9]/)
+    expect(sample.match(/"count":N/g)).toHaveLength(3)
+    examples.push(sample)
     if(role==='diagnosis')return rows===clean?'{"count":0,"finding":"no-fault-observed"}':'{"count":9,"finding":"duplicate-credit"}'
     return rows===clean?'{"count":0,"decision":"recommend-idempotency"}':'{"count":9,"decision":"recommend-idempotency"}'
    }
