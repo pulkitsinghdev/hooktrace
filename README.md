@@ -15,6 +15,29 @@ HookTrace receives your webhooks, delivers them with safe retries, and explains 
 - **A request box with optional voice.** Type or say what you need, check the text, and choose from suggested pages. The suggestions are fixed rules in your browser. Nothing runs until you choose it. Your browser turns speech into text and may use its own speech provider; HookTrace never receives audio.
 - **Light, dark and system themes** on every page, from 320 px upwards.
 
+## The night shift
+
+The chore: check whether a webhook receiver credits the same event twice, all night, and leave a clear report. [Omega](https://github.com/pulkitsinghdev/hooktrace/blob/main/src/local-audit.ts) runs the workflow and saves every step.
+
+| Agent | Work | Handoff |
+| --- | --- | --- |
+| Diagnosis | Reads the measured deliveries and names the fault | Its saved receipt goes to the reviewer |
+| Review | Checks that receipt against the measurements and recommends an action | Its recommendation goes to a person |
+
+Each agent is a separate [Tirion](docs/AGENT-OPERATIONS.md) session with a local model, no tools and one request. A separate repair job can hand a code change to Tirion in an isolated checkout. A person approves every merge, and SonarQube checks `main` after it.
+
+- **Run log:** [6 h 3 min 55 s unattended](runs/night-shift.log) on 23 December 2026: 13 scheduled audits and 26 agent sessions. The agents were working for 37 min 45 s of it. The rest was waiting, setup and measurement.
+- **Pull the plug:** the process was killed with SIGKILL after the first agent finished. A new process reused its saved receipt and ran only the second agent. Try the same check with `npm run recovery` or `node scripts/process-drill.mjs`.
+- **Run it:** `npm run demo` needs no model. [Local audit](docs/LOCAL-AUDIT.md) explains the agent run.
+- **Morning report:** [the public summary](https://hooktrace-beta.onrender.com/#showcase).
+- **Quality gate:** [SonarQube Cloud](https://sonarcloud.io/dashboard?id=pulkitsinghdev_hooktrace&branch=main).
+
+### AI tools used besides Tirion
+
+- **Codex (OpenAI)** wrote the first version of the project and later engineering passes.
+- **Claude Code (Anthropic)** worked on the hosted service, its tests, the interface and the run log script.
+- **Gemma 3 1B**, run locally with Ollama, is the model behind the two night agents.
+
 ## Try it locally
 
 You need Linux or WSL, Node 22.18 or later, and npm.

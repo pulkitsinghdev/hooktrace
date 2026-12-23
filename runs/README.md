@@ -27,7 +27,7 @@ A separate instrumented demo on 21 December observed two HTTP 204 responses and 
 
 A supervised follow-up in the same Tirion session read the preserved edit and returned completed with exit 0. The original two-request turn remained incomplete. Omega reused the decisions and reviewed receipt. All eight checks passed. The local gate was pending. A separate deterministic release review found analysis e1ddca5a-fb82-4df6-ad9f-a915d0823c0a on main 481e184d0e206d7a704d205898c7daac9cf5bfda with gate OK. See [CI](https://github.com/pulkitsinghdev/hooktrace/actions/runs/50987956360).
 
-The live overnight attempt lasted 9.188 seconds. The agent held for missing measurements. No six-hour evidence exists. Subsequent private rehearsals injected responses and cannot establish qualification.
+The live overnight attempt lasted 9.188 seconds. The agent held for missing measurements. At that point no six-hour evidence existed. The later run on 23 December is in [night-shift.log](night-shift.log). Subsequent private rehearsals injected responses and cannot establish qualification.
 
 ## Inspect a local job
 

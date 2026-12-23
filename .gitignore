@@ -4,6 +4,8 @@ node_modules/
 !.env.example
 runs/*
 !runs/README.md
+!runs/night-shift.log
+!runs/night-shift.manifest.json
 !runs/published/
 runs/published/*
 !runs/published/*.jsonl
@@ -13,6 +15,7 @@ coverage/
 *.sqlite*
 *.db*
 *.log
+!runs/night-shift.log
 *.pem
 *.key
 .vscode/
