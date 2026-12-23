@@ -2,7 +2,7 @@
 import {spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {constants} from 'node:fs'
-import {access,lstat,mkdir,mkdtemp,open,realpath,rm} from 'node:fs/promises'
+import {access,lstat,mkdir,mkdtemp,open,realpath,rm,writeFile} from 'node:fs/promises'
 import {createServer,request,type IncomingMessage,type ServerResponse} from 'node:http'
 
 import {isAbsolute,join,resolve,dirname} from 'node:path'
@@ -45,15 +45,53 @@ export function parseLocalResult(stdout:string,model:LocalModel,prompt:string){
   if(Buffer.byteLength(stdout)>256*1024)throw Error('Oversized Tirion output')
   localModelSchema.parse(model)
   const raw:unknown=JSON.parse(stdout)
-  const r=rawResult.parse(raw)
+  const parsed=rawResult.safeParse(raw)
+  if(!parsed.success)throw Error('Incomplete Tirion evidence: '+parsed.error.issues.map(e=>e.path.join('.')).join(','))
+  const r=parsed.data
   validateExtra(raw,model)
   if(r.effective_model!==model)throw Error('Tirion effective model mismatch')
   return receiptBase.parse({session:r.session_id,provider:r.provider,model:r.effective_model,
     finalText:r.final_text,inputTokens:r.usage.turn.input_tokens,outputTokens:r.usage.turn.output_tokens,
     attempts:r.usage.turn.provider_request_attempts,promptSha256:sha(prompt),resultSha256:sha(stdout)})
 }
+// The pinned CLI needs an explicit provider profile even in offline mode.
+export function isolatedProfile(url:string){
+  const port=new URL(url).port
+  if(!port||port==='11434'||url!=='http://127.0.0.1:'+port)throw Error('Invalid witness endpoint')
+  return `[provider_profiles.ollama]
+service = "ollama"
+base_url = "${url}/api"
+ollama_api = "native"
+num_ctx = ${contextLimit}
+keep_alive = "0"
+request_max_retries = 0
+stream_reconnect_max_retries_without_progress = 0
+stream_connect_failure_retry_window_ms = 0
+capacity_retry_window_ms = 0
+max_retry_delay_ms = 0
+`
+}
+export const auditInstructions='You are a webhook audit classifier. Follow the measurement task. Output only the requested JSON object. No tools or explanation.'
+
+// Tirion 0.5.0.983 supplies two context fragments and five runtime messages.
+// Match the entire layout before accepting a task outside the final position.
+function tirionLayout(messages:Record<string,unknown>[],prompt:string){
+  const prefixes=[auditInstructions,'<context_fragment id="memory','<context_fragment id="session',prompt,
+    'Tirion runtime access rules revision','Tirion runtime directive revision','Tirion runtime mode directive revision',
+    'Active user instructions for this task','Runtime snapshot']
+  return messages.length===prefixes.length&&messages[3].content===prompt&&messages.every((m,i)=>
+    m.role===(i===0?'system':'user')&&typeof m.content==='string'&&m.content.startsWith(prefixes[i]))
+}
+
+// Grammar limits the output shape only. All outcomes, including a hold, remain available.
+function auditFormat(role:LocalRole){
+  const diagnosis=role==='diagnosis'
+  const field=diagnosis?'finding':'decision'
+  const choices=diagnosis?['duplicate-credit','no-fault-observed','uncertain']:['recommend-idempotency','no-change','block']
+  return {type:'object',properties:{[field]:{type:'string',enum:choices}},required:[field],additionalProperties:false}
+}
 export function localArgs(model:LocalModel):string[]{
-  return ['--prompt','-','--mode','build','--format','result-json','--build-provider-profile','ollama',
+  return ['--instructions-file','audit.md','--prompt','-','--mode','build','--format','result-json','--build-provider-profile','ollama',
     '--build-base-model',localModelSchema.parse(model),'--max-model-requests','1','--max-output-tokens','128',
     '--access','manual','--deny-tool','*','--no-subagents','--no-memory-auto-save','--allow-network=deny',
     '--prompt-permission-mode','fail-on-ask','--shell-sandbox','required','--timeout','120']
@@ -102,19 +140,21 @@ export function createLocalWitness(){
     }
   }
 }
-export function prepareNativeChat(body:Record<string,unknown>,model:LocalModel,prompt:string){
+export function prepareNativeChat(body:Record<string,unknown>,model:LocalModel,prompt:string,role?:LocalRole){
   const pin=localModels[localModelSchema.parse(model)]
   if(body.model!==model||body.name!==undefined||body.runner!==undefined)throw Error('Wrong model')
   if(!Array.isArray(body.messages)||!body.messages.length)throw Error('Missing native messages')
   const messages=body.messages.map(object)
   const last=messages.at(-1)
-  if(last?.role!=='user'||last.content!==prompt)throw Error('Prompt binding mismatch')
+  const wrapped=model===defaultLocalModel&&tirionLayout(messages,prompt)
+  const plain=(!role||model!==defaultLocalModel)&&last?.role==='user'&&last.content===prompt
+  if(messages.filter(m=>m.content===prompt).length!==1||(!wrapped&&!plain))throw Error('Prompt binding mismatch')
   if(messages.some(m=>m.images!==undefined))throw Error('Unexpected image payload')
   const opts=object(body.options??{})
   if(model===defaultLocalModel){
     if(body.tools!==undefined&&(!Array.isArray(body.tools)||body.tools.length!==0))throw Error('Gemma smoke requires a tool-free Tirion request')
     if(body.think!==undefined&&body.think!==false)throw Error('Gemma smoke requires thinking disabled')
-    if(['template','raw','system','context'].some(k=>body[k]!==undefined)||
+    if(['template','raw','system','context','format'].some(k=>body[k]!==undefined)||
       messages.some(m=>!['user','system','assistant'].includes(String(m.role))||
         typeof m.content!=='string'||m.tool_calls!==undefined||m.tool_name!==undefined||m.thinking!==undefined))
       throw Error('Unexpected Gemma template override or non-text message')
@@ -122,7 +162,8 @@ export function prepareNativeChat(body:Record<string,unknown>,model:LocalModel,p
     // smaller documented cap; it never picks a new model or changes the text.
     if(opts.num_ctx!==undefined&&opts.num_ctx!==contextLimit&&opts.num_ctx!==32768)throw Error('Unexpected Gemma context setting')
   }else if(opts.num_ctx!==undefined&&opts.num_ctx!==contextLimit)throw Error('Unexpected context setting')
-  return JSON.stringify({...body,model,options:{...opts,num_ctx:contextLimit,num_predict:outputLimit},
+  const schema=role&&model===defaultLocalModel?auditFormat(role):undefined
+  return JSON.stringify({...body,model,format:schema,options:{...opts,num_ctx:contextLimit,num_predict:outputLimit,...(schema?{temperature:0}:{})},
     ...(pin.family==='gemma3'?{think:false}:{})})
 }
 function forward(path:string,method:string,payload:string|undefined,signal:AbortSignal):Promise<IncomingMessage>{
@@ -136,7 +177,7 @@ function forward(path:string,method:string,payload:string|undefined,signal:Abort
 }
 // A capability endpoint for one native request. Discovery is read-only. No
 // upstream request inherits authentication, proxy, redirect or caller headers.
-async function openGate(model:LocalModel,prompt:string|null){
+async function openGate(model:LocalModel,prompt:string|null,role?:LocalRole){
   const abort=new AbortController()
   let lifetime=setTimeout(()=>abort.abort(),35_000)
   let requests=0,invalid=false,armed=false,nativeRequestSha256='',nativeResponseSha256=''
@@ -154,7 +195,7 @@ async function openGate(model:LocalModel,prompt:string|null){
       if(isChat){
         if(prompt===null||!armed)throw Error('Native gate is not armed')
         witness.reserve()
-        payload=prepareNativeChat(body,model,prompt)
+        payload=prepareNativeChat(body,model,prompt,role)
       }else{
         if((body.model??body.name)!==model||(body.model!==undefined&&body.model!==model)||
           (body.name!==undefined&&body.name!==model))throw Error('Wrong model')
@@ -172,7 +213,12 @@ async function openGate(model:LocalModel,prompt:string|null){
     }finally{response.destroy()}
   }
   const server=createServer({maxHeaderSize:8192,requestTimeout:12_000,headersTimeout:10_000},(req,res)=>{
-    handle(req,res).catch(()=>{invalid=true;res.writeHead(403,{'Connection':'close'});res.end()})
+    handle(req,res).catch((e:unknown)=>{
+      const safe=e instanceof Error&&['Prompt binding mismatch','Ollama refused local request','Native request limit reached',
+        'Unexpected Ollama message','Incomplete or unexpected Ollama response','Ollama response stopped early'].includes(e.message)
+        ?e.message:'invalid envelope'
+      console.error('Local gateway stopped:',safe)
+      invalid=true;res.writeHead(403,{'Connection':'close'});res.end()})
   })
   server.maxConnections=4
   try{
@@ -263,14 +309,14 @@ function run(bin:string,args:string[],env:NodeJS.ProcessEnv,cwd:string,timeout:n
     p.stdin.on('error',()=>{/* close or result validation determines success */})
     p.on('error',()=>{clearTimeout(timer);kill();no(Error('Could not launch isolated Tirion'))})
     p.on('exit',kill)
-    p.on('close',(code)=>{clearTimeout(timer);kill()
-      if(code!==0||failed){no(Error('Tirion refused invocation or exceeded bounds'));return}
+    p.on('close',(code,signal)=>{clearTimeout(timer);kill()
+      if(code!==0||failed){no(Error('Tirion stopped (exit='+code+', signal='+signal+', outputLimit='+failed+')'));return}
       try{ok(decode(Buffer.concat(chunks)))}catch{no(Error('Invalid Tirion output'))}
     })
     p.stdin.end(input)
   })
 }
-async function withLocal<T>(model:LocalModel,prompt:string|null,act:(ctx:{
+async function withLocal<T>(model:LocalModel,prompt:string|null,role:LocalRole|undefined,act:(ctx:{
   cliVersion:string;cliSha256:string;ollamaVersion:string;digest:string;dispatch:()=>Promise<ReturnType<typeof parseLocalResult>&{nativeRequestSha256:string;nativeResponseSha256:string}>
 })=>Promise<T>){
   localModelSchema.parse(model)
@@ -282,8 +328,12 @@ async function withLocal<T>(model:LocalModel,prompt:string|null,act:(ctx:{
     const home=join(root,'home'),cwd=join(root,'work')
     await mkdir(cwd,{mode:0o700});await mkdir(home,{mode:0o700})
     for(const sub of ['tmp','config','cache','data'])await mkdir(join(home,sub),{mode:0o700})
-    const gate=await openGate(model,prompt)
+    const gate=await openGate(model,prompt,role)
     try{
+      const config=join(home,'.tirion','config')
+      await mkdir(config,{recursive:true,mode:0o700})
+      await writeFile(join(config,'user-settings.toml'),isolatedProfile(gate.url),{flag:'wx',mode:0o600})
+      await writeFile(join(cwd,'audit.md'),auditInstructions,{flag:'wx',mode:0o600})
       const env={...localChildEnv(home,model),OLLAMA_HOST:gate.url,OLLAMA_BASE_URL:gate.url+'/api',OLLAMA_NUM_CTX:String(contextLimit),OLLAMA_KEEP_ALIVE:'0',NO_COLOR:'1'}
       // TCP handshakes only; no request is sent to Ollama or the witness.
       const kernelProbe=String.raw`
@@ -327,13 +377,13 @@ print('witness-only')
 }
 // No model generation in this path; the gateway rejects every chat request.
 export async function preflightLocalTirion(model:LocalModel){
-  return withLocal(model,null,async({cliVersion,digest,cliSha256,ollamaVersion})=>({model,digest,cliVersion,cliSha256,ollamaVersion}))
+  return withLocal(model,null,undefined,async({cliVersion,digest,cliSha256,ollamaVersion})=>({model,digest,cliVersion,cliSha256,ollamaVersion}))
 }
 export async function launchLocalTurn(input:{role:LocalRole,prompt:string,model:LocalModel}):Promise<LocalTurnReceipt>{
   const {role,prompt,model}=input
   if(!['diagnosis','remediation'].includes(role)||typeof prompt!=='string'||!prompt.trim()||
     Buffer.byteLength(prompt)>8192||(prompt.includes(String.fromCharCode(0))||prompt.includes('\r'))||/^[!/@-]/.test(prompt.trimStart()))throw Error('Unsafe local turn input')
-  return withLocal(model,prompt,async({cliVersion,cliSha256,ollamaVersion,digest,dispatch})=>{
+  return withLocal(model,prompt,role,async({cliVersion,cliSha256,ollamaVersion,digest,dispatch})=>{
     const startedAt=new Date().toISOString()
     const native=await dispatch()
     return localTurnReceiptSchema.parse({...native,cliVersion,cliSha256,ollamaVersion,modelDigest:digest,startedAt,endedAt:new Date().toISOString()})

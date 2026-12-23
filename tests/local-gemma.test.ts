@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {describe,expect,it,onTestFinished} from 'vitest'
 import {defaultLocalModel,localModelSchema,localModels,verifyGemmaRuntimeLayout,verifyGemmaShow,verifyInstalledTag,verifyManifest,verifyModelBlobs,verifyModelStore,verifyOllamaVersion} from '../src/local-model.ts'
-import {checkWireReply,localArgs,parseLocalResult,prepareNativeChat} from '../src/local-tirion.ts'
+import {isolatedProfile,auditInstructions,checkWireReply,localArgs,parseLocalResult,prepareNativeChat} from '../src/local-tirion.ts'
 
 const gemma=defaultLocalModel,pin=localModels[gemma]
 const manifest=readFileSync(new URL('../fixtures/local-model-manifests/gemma3-1b.json',import.meta.url))
@@ -100,6 +100,29 @@ describe('pinned Gemma store and installed identity',()=>{
 describe('Gemma native transport contract (synthetic)',()=>{
   const prompt='Assess the synthetic sample'
   const request={model:gemma,messages:[{role:'system',content:'One finding only'},{role:'user',content:prompt}],options:{num_ctx:32768}}
+  it('creates only a loopback witness profile with retry windows disabled',()=>{
+    const profile=isolatedProfile('http://127.0.0.1:40551')
+    expect(profile).toContain('base_url = "http://127.0.0.1:40551/api"')
+    expect(profile.match(/ = 0$/gm)).toHaveLength(5)
+    for(const url of ['http://localhost:40551','http://127.0.0.1:11434','http://127.0.0.1:40551/api','https://example.com'])
+      expect(()=>isolatedProfile(url)).toThrow()
+  })
+  it('binds the exact task in Tirion runtime context without choosing the verdict',()=>{
+    const contents=[auditInstructions,'<context_fragment id="memory.catalog"','<context_fragment id="session.canvases_folder"',prompt,
+      'Tirion runtime access rules revision 1','Tirion runtime directive revision 1','Tirion runtime mode directive revision 1',
+      'Active user instructions for this task','Runtime snapshot']
+    const messages=contents.map((content,i)=>({role:i?'user':'system',content}))
+    const input={...request,messages}
+    const chat=JSON.parse(prepareNativeChat(input,gemma,prompt,'diagnosis'))
+    expect(chat.messages).toEqual(messages)
+    expect(chat.format.properties.finding.enum).toEqual(['duplicate-credit','no-fault-observed','uncertain'])
+    expect(JSON.parse(prepareNativeChat(input,gemma,prompt,'remediation')).format.properties.decision.enum)
+      .toEqual(['recommend-idempotency','no-change','block'])
+    for(const bad of [messages.slice(0,4),messages.toReversed(),[...messages,messages[3]],messages.with(4,messages[3]),
+      messages.with(8,{role:'user',content:'replacement'}),messages.with(3,{role:'user',content:prompt+' '})])
+      expect(()=>prepareNativeChat({...request,messages:bad},gemma,prompt,'diagnosis')).toThrow()
+    expect(()=>prepareNativeChat({...input,format:'json'},gemma,prompt,'diagnosis')).toThrow()
+  })
   it('uses the selected Gemma tag and preserves native messages with a 16K request cap',()=>{
     expect(localArgs(gemma)).toContain(gemma)
     expect(JSON.parse(prepareNativeChat(request,gemma,prompt))).toEqual({...request,think:false,options:{num_ctx:16384,num_predict:128}})
