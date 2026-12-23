@@ -2,13 +2,30 @@
 
 ## Current state · 23 December 2026
 
-Branch `codex/morning-report-v1`. The hosted beta is **live at https://hooktrace-beta.onrender.com**. Registration needs an access code. The deployed revision is `fce799e`. Later commits that change only documentation are not deployed. Sections after the live test are dated history and describe the revision they name.
+The hosted beta is **live at https://hooktrace-beta.onrender.com** and runs `main`. `/health` reports the exact revision. Registration needs an access code. Sections after the redesign are dated history and describe the revision they name.
 
-| Check on `fce799e` | Result |
+| Check on the redesign, `927c816` | Result |
 | --- | --- |
-| Complete test suite | 386 tests passed in 31 files, on Linux with Node 22.22.1 |
-| Types, lint, production build, preflight | Passed |
-| Clean install, policy checks, recovery drill and coverage | Passed in [GitHub Actions](https://github.com/pulkitsinghdev/hooktrace/actions/runs/51326879606) |
+| Complete test suite | 484 tests passed in 41 files, on Linux with Node 22.22.1 |
+| Types, lint, production build, preflight, policy checks, recovery drill and coverage | Passed in [GitHub Actions](https://github.com/pulkitsinghdev/hooktrace/actions/runs/51400774187) |
+
+## Redesign · 23 December 2026
+
+Merged and deployed as `2900889`.
+
+| Area | Observed result |
+| --- | --- |
+| Live public pages | 13 pages opened in both themes on the live site. No accessibility violation from axe (WCAG 2.2 A and AA), no sideways scrolling at 390 or 360 px, and no script error. |
+| Workspace pages | The same checks passed on nine pages of a local service with test events, from 1440 down to 320 px. They were not repeated on the live site after the redesign. |
+| Keyboard | Skip link, menu, confirmation dialogs and the return of focus worked in Chrome |
+| Speed on the live site | Largest paint 0.9 s on a desktop. With a 4x slower processor and a 1.6 Mbit/s connection it was 3.4 s, above the 2.5 s target. Layout shift was 0.014 or less. |
+| Print | The print layout was checked on the live playground and a PDF was produced. Page breaks were not reviewed. |
+
+Voice input was tested with a stand-in for the browser's speech recognition, not with a real microphone.
+
+**Found and fixed after the merge.** If the database closed a connection while it was in use, the error stopped the whole process. The host would restart it and deliveries would resume from their stored state. A failing test reproduced it, and the service now refuses that one request and continues.
+
+## Earlier checks
 
 Measured on the previous revision, `0fcbd4a`: coverage of 82% of lines and 69% of branches, not counting separate child processes, and a match between every archived evidence file and its recorded SHA-256.
 
@@ -25,7 +42,7 @@ Measured on the previous revision, `0fcbd4a`: coverage of 82% of lines and 69% o
 - workspace invitations by email on the live service
 - restoring a backup of the live database
 - the incident diagnosis task with a live local model
-- printing to PDF, screen readers, and load beyond the tests described here
+- screen readers, real microphones, iOS and Android devices, and load beyond the tests described here
 
 **Security review.** An internal review of every public route on `0fcbd4a` found three gaps, now fixed: unlimited invitation email, reports that loaded a whole window of payloads into memory, and no command to remove an abusive account. No critical defect is known. This is not an independent audit. Open limits are listed in [SECURITY.md](SECURITY.md).
 

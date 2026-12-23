@@ -20,4 +20,5 @@ export function SiteHeader({page,signedIn=false}:{page?:string,signedIn?:boolean
  {signedIn?<a className="button" href="#overview">Open workspace</a>:<><a href="#sign-in" aria-current={page==='sign-in'?'page':undefined}>Sign in</a><a className="button" href="#register">Get started</a></>}</Drawer><ThemeControl/></header>
 }
 const information=[['showcase','Six-hour run'],['status','Beta limits'],['privacy','Privacy'],['terms','Terms'],['acceptable-use','Acceptable use'],['security','Security']] as const
-export const Footer=({compact=false}:{compact?:boolean})=><footer className={compact?'compact':''}><Credit/><nav aria-label="Information">{information.map(([id,label])=><a key={id} href={'#'+id}>{label}</a>)}<a href={repository}>Source on GitHub</a></nav></footer>
+// The local dashboard has no information pages, so it shows only the links that work there.
+export const Footer=({compact=false,local=false}:{compact?:boolean,local?:boolean})=><footer className={compact?'compact':''}><Credit/><nav aria-label="Information">{!local&&information.map(([id,label])=><a key={id} href={'#'+id}>{label}</a>)}<a href={repository}>Source on GitHub</a></nav></footer>
