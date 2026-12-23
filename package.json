@@ -31,7 +31,9 @@
     "local:drill": "node --import tsx src/local-audit.ts drill",
     "start": "node --import tsx src/platform/hosted.ts",
     "hosted": "node --import tsx src/platform/admin.ts",
-    "agent": "node --import tsx src/platform/agent.ts"
+    "agent": "node --import tsx src/platform/agent.ts",
+    "receiver": "node --import tsx src/platform/receiver.ts",
+    "showcase": "node --import tsx scripts/showcase.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.4",

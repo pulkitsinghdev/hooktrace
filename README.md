@@ -1,10 +1,21 @@
 # HookTrace
 
-HookTrace connects signed webhook sources to an event inbox, a durable delivery queue and an incident review workflow. **The Morning After** turns real records into a handover with a trust ledger, recovery replay, evidence-driven comic panels and private exports. A successful HTTP response alone cannot establish the business effect of a webhook.
+HookTrace receives your webhooks, delivers them with safe retries, and explains every outcome with evidence. It is for developers and small teams who need to know what happened to an event, not only that a server answered 200.
 
-## Start locally
+**Status: free beta, not deployed yet.** The public address will be added here after the live checks pass. You can run everything locally today. There is no service level agreement and no independent security certification.
 
-Use Linux or WSL with Node 22.22+ or Node 24 and npm.
+## What it does
+
+- **Signed ingestion.** Generic HMAC, GitHub and Stripe signatures are checked over the raw body before anything is stored. Repeated events are recognised, including under concurrency.
+- **Safe delivery.** Retries use backoff with jitter. If data may have reached the receiver and no clear answer came back, the delivery is marked *uncertain* and waits for a person instead of being sent twice.
+- **Proven destinations.** HookTrace sends only to HTTPS hosts you prove you own with a DNS record or a file. The proof is checked again before every send.
+- **Incidents and replay.** Failed and uncertain deliveries open an incident with a timeline. Owners replay their own events. Operators ask, and an owner decides.
+- **The Morning After.** A report built from recorded facts: distinct times, a trust ledger, a comic, recovery replays, handovers and a list of decisions for you. Every claim links to its records, and you can rebuild the whole report to check it.
+- **Optional local agents.** Tirion can classify an incident on your own computer, offline, after an owner approves it. Webhooks never depend on a model.
+
+## Try it locally
+
+You need Linux or WSL, Node 22.18 or later, and npm.
 
 ~~~bash
 npm ci
@@ -12,56 +23,38 @@ npm run build
 npm run platform
 ~~~
 
-Open http://127.0.0.1:4180 to create a local account and workspace. Register a source, save its one-time secret and [send a signed event](docs/LOCAL-PLATFORM.md). Use Refresh in the inbox to see accepted event IDs and body digests. Destination delivery requires a configured allowlist and verified domain ownership. No outbound route is enabled by default.
+Open http://127.0.0.1:4180. The [local guide](docs/LOCAL-PLATFORM.md) covers sending a first event. The synthetic playground at http://127.0.0.1:4180/#play needs no account and sends nothing.
 
-In a separate terminal run `npm run dashboard`. Open http://127.0.0.1:4173/#morning-report for the isolated synthetic playground and native audit history. Keep both services on loopback. Public deployment requires [additional security and infrastructure work](docs/HOSTED-ARCHITECTURE.md).
+## Set up a webhook
+
+1. Create a workspace and add a source. Copy its endpoint and signing secret into the sender.
+2. Send an event and find it in the inbox.
+3. Add an HTTPS destination, publish the ownership proof and enable it.
+4. New events are delivered from then on. Check signatures with the destination secret, and use the `Idempotency-Key` header to ignore repeats.
+
+~~~bash
+read -rsp 'Signing secret ' secret; printf '%s' "$secret" | node scripts/send-event.mjs ENDPOINT order-1; unset secret
+~~~
 
 ## How it works
 
-- **Workspaces** use server-verified sessions and scoped memberships. Embedded PostgreSQL stores encrypted bodies, signing keys, deduplication keys, delivery attempts and audit events. Review the [access model and operating limits](docs/LOCAL-PLATFORM.md).
-- **Delivery** verifies signed input before accepting an event and commits delivery jobs atomically. Operators investigate unsuccessful sends and request replay. A separate owner must approve the request. Unresolved send intents stay uncertain.
-- **Agent evidence** connects Omega diagnosis and remediation steps to separate Tirion sessions. The local audit records a durable intent before each turn, enforces a single witnessed request per role, validates answers against eight receiver measurements and checks the prior receipt on handoff. A saved checkpoint supports restart without repeating a completed diagnosis. [Native audit setup](docs/NATIVE-NIGHT.md).
-- **The Morning After** separates observed outcomes from recommendations. View recorded decisions, timing, failure evidence and outstanding work. Export Markdown, private JSON, interactive HTML or a printable report. The public summary contains aggregate counts and a checksum only. Local speech needs a browser voice marked as local.
-- **Provider independence** keeps workspace ingestion and delivery independent of model availability. There is no automatic customer code repair or hosted model fallback.
+One Node process serves the UI and API and runs the delivery worker. State lives in PostgreSQL: accounts, encrypted payloads and secrets, a lease-based queue, attempts, incidents and an append-only history. Row policies separate workspaces, and the web process signs in with a role that cannot bypass them. Local use replaces the server with embedded PGlite. See the [architecture](docs/ARCHITECTURE.md).
 
-## Synthetic playground
+| Guide | For |
+| --- | --- |
+| [API](docs/API.md) and [report API](docs/REPORT-API.md) | Signing, endpoints, errors, limits and report contracts |
+| [Deployment](docs/DEPLOYMENT.md) and [operations](docs/OPERATIONS.md) | Free hosting, backup, restore, rollback and recovery |
+| [Agent operations](docs/AGENT-OPERATIONS.md) | What Tirion can and cannot do |
+| [Security](SECURITY.md) | Controls, known limits and how to report a problem |
+| [Playground inspector](docs/USER_GUIDE.md) | The local receiver experiment and its evidence |
+| [Status](DEVELOPMENT_STATUS.md) | What has been tested and what has not |
 
-Open http://127.0.0.1:4173 and choose **Run sample**. No accounts, signing keys or external webhook endpoints are required. Use **Workspace** to create another local sample, adjust retry timing or require approval before comparing the proposed SQL. Open **Scenarios** to inspect the deliveries. **Morning report** exports the recorded state, including interrupted jobs. See the [user guide](docs/USER_GUIDE.md).
+## Beta limits
 
-## What the measurements mean
+Each workspace has 1,000 new events and 5 MB a day, 64 KB for each payload, and 10 sources, destinations and members. Payloads are kept for 7 days unless you choose 1 to 30. On free hosting the service sleeps when idle, and the first request can take about a minute. Keep your sender's own retries on. Do not send card data, health records, government IDs or passwords.
 
-| Case | Faulty credits | Reference credits | Expected delivery outcome |
-| --- | ---: | ---: | --- |
-| Sequential duplicate | 2 | 1 | Two 204 responses |
-| Concurrent duplicate | 8 | 1 | Eight 204 responses |
-| Invalid signature | 0 | 0 | 401 |
-| Raw bytes including whitespace | 1 | 1 | 204 |
-| Changed bytes | 0 | 0 | 401 |
-| Stale timestamp | 0 | 0 | 401 |
-| Crash after commit | 2 | 1 | Lost acknowledgement, then 204 |
-| Distinct IDs | 2 | 2 | Two 204 responses |
+## Contribute and give feedback
 
-These are test expectations. Each run generates fresh measurements. The reference uses ON CONFLICT(id) DO NOTHING. Its guarantee is limited to one SQLite effect per stable ID in this single-provider sample. It does not guarantee exactly-once delivery, email or payments. Arbitrary repositories and production endpoints are unsupported.
+Use the feedback form in Settings or [open an issue](https://github.com/pulkitsinghdev/hooktrace/issues). Report vulnerabilities [privately](https://github.com/pulkitsinghdev/hooktrace/security/advisories/new). Run `npm run check` before you send a change. The [development guide](docs/DEVELOPMENT.md) has the details.
 
-## Workflow and limits
-
-Omega coordinates seven tools and saves results and checkpoints on disk. The audit and repair workflows add a diagnostician and a remediation reviewer with distinct prompts and sessions. Only repair can dispatch the one-file Tirion worker. The reference comparison never edits your checkout.
-
-**Hosted dispatch remains locked.** Historical provider configuration cannot override the attempt interlock. Isolated local audit runs have separate controls and the reference watcher runs deterministic checks.
-
-~~~powershell
-node scripts/policy-check.mjs
-npm.cmd run check
-npm.cmd run demo
-node scripts/process-drill.mjs
-~~~
-
-The drill kills its own demo child and restarts the same job. Review **Recovery & audit**. See [architecture](docs/ARCHITECTURE.md), [evidence](runs/README.md), [security](SECURITY.md), [development](docs/DEVELOPMENT.md), [deployment](docs/DEPLOYMENT.md) and the [recording guide](docs/DEMO.md).
-
-## Quality and authorship
-
-[GitHub Actions](https://github.com/pulkitsinghdev/hooktrace/actions/workflows/verify.yml) tests main and waits for the [SonarQube Cloud gate](https://sonarcloud.io/dashboard?id=pulkitsinghdev_hooktrace&branch=main). Check the exact revision. A reference run cannot accept a repair.
-
-Project owner [pulkitsinghdev](https://github.com/pulkitsinghdev). See [documented contributions](docs/PROVENANCE.md) for the original implementation, Tirion edits and verified development chronology.
-
-HookTrace uses Node, TypeScript, Express, PGlite, PostgreSQL, Svix, SQLite, Zod, Omega, Tirion, React, Lucide, Tailwind, Vite, Git, npm, Vitest, V8 coverage, ESLint, GitHub Actions and SonarQube Cloud. [MIT license](LICENSE).
+Owner: [pulkitsinghdev](https://github.com/pulkitsinghdev). Development history: [provenance record](docs/PROVENANCE.md). License: [MIT](LICENSE).

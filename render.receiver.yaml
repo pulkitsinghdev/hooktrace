@@ -1,0 +1,15 @@
+# Optional staging receiver for end-to-end checks. It needs no packages. Remove it after testing to save free hours.
+services:
+  - type: web
+    name: hooktrace-receiver
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: node --version
+    startCommand: node src/platform/receiver.ts
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - {key: NODE_VERSION, value: 22.22.1}
+      - {key: RECEIVER_CHALLENGE, sync: false}
+      - {key: RECEIVER_SECRET, sync: false}

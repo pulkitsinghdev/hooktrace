@@ -179,10 +179,11 @@ it('delivers each job once with competing workers and wakes for new work',async(
  expect(await db.sql('select stopped is not null as clean from ht_worker')).toEqual([{clean:true},{clean:true}])
 },30000)
 it('removes expired payloads and old finished records but keeps unresolved work',async()=>{
- const ids=[await add(),await add(),await add()]
+ const ids=[await add(),await add(),await add()],settled=await add()
+ await db.sql("update ht_job set state='uncertain' where id=$1",settled);await db.sql("insert into ht_incident(space,job,kind,state,resolved) values($1,$2,'uncertain','resolved',now())",space,settled)
  await db.sql("update ht_job set state='delivered' where id=$1",ids[0]);await db.sql("update ht_job set state='delivered' where id=$1",ids[1]);await db.sql("update ht_job set state='uncertain' where id=$1",ids[2])
  const age=(id:string,days:number)=>db.sql("update ht_event set created=now()-make_interval(days=>$2) where id=(select event from ht_job where id=$1)",id,days)
- await age(ids[0],40);await age(ids[1],8);await age(ids[2],40);await db.tx({},t=>t.query('select ht_maintain()'))
+ await age(settled,40);await age(ids[0],40);await age(ids[1],8);await age(ids[2],40);await db.tx({},t=>t.query('select ht_maintain()'))
  expect(await db.sql('select j.id,e.body is null as gone from ht_job j join ht_event e on e.id=j.event where j.space=$1 order by j.id',space)).toEqual([ids[1],ids[2]].sort().map(id=>({id,gone:true})))
 })
 if(kind==='postgres'){

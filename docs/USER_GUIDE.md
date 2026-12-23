@@ -31,7 +31,7 @@ Invoke-RestMethod "$base/api/jobs/$id"
 - Recovery & audit shows the workflow ID, next operation, retention and replay. Open **Morning report** or navigate to `/#morning-report`. Select a job and workspace. The report shows the stored baseline, comparison (when available), decision, checks, recovery evidence and human actions. Unfinished jobs use a preliminary handover through the last recorded timestamp. Unknown accounting never counts as zero. Use the timeline filter to inspect recovery events.
 - Local Omega audits appear under the Credit ledger workspace. These read-only records use the existing private SQLite journal. They show the measured fixture and receipts without implying a repair or Cloud analysis. A pending intent has no verified response. Never repeat it automatically.
 - **Private Markdown** downloads a portable summary of the displayed evidence. **Print / Save PDF** includes the full timeline. **Export private JSON report** keeps the detailed local API record. It is unavailable in static snapshots. Treat all exports as private. Review and redact before sharing.
-- The [hosted service architecture](HOSTED-ARCHITECTURE.md) describes a separate future service. Keep the dashboard on loopback.
+- This inspector is separate from the [workspace service](LOCAL-PLATFORM.md). Keep the dashboard on loopback.
 
 ## Stop and recover
 

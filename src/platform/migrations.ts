@@ -149,7 +149,8 @@ begin
  get diagnostics n=row_count;
  -- Delivery metadata lasts 30 days. Unresolved work is never removed.
  create temp table gone on commit drop as select e.space,e.id from ht_event e where e.created<now()-interval '30 days'
-  and not exists(select 1 from ht_job j where j.space=e.space and j.event=e.id and (j.state not in ('delivered','dead','cancelled') or exists(select 1 from ht_incident i where i.space=j.space and i.job=j.id and i.state='open')));
+  and not exists(select 1 from ht_job j where j.space=e.space and j.event=e.id and (j.state in ('queued','sending','retry','approval') or exists(select 1 from ht_incident i where i.space=j.space and i.job=j.id and i.state='open')
+   or j.state='uncertain' and not exists(select 1 from ht_incident i where i.space=j.space and i.job=j.id)));
  delete from ht_task t using ht_incident i,ht_job j,gone g where t.space=i.space and t.incident=i.id and i.space=j.space and i.job=j.id and j.space=g.space and j.event=g.id;
  delete from ht_incident i using ht_job j,gone g where i.space=j.space and i.job=j.id and j.space=g.space and j.event=g.id;
  delete from ht_attempt a using ht_job j,gone g where a.space=j.space and a.job=j.id and j.space=g.space and j.event=g.id;
