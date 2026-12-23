@@ -45,7 +45,7 @@ A second Omega workflow repairs this repository's own SonarQube findings. [Tirio
 | Reviewer | Agent | Accepts or rejects the change without seeing the scout's reason |
 | Gate | SonarQube | Checks the pull request at that exact commit |
 
-The crew cannot merge. If the gate rejects a repair, `npm run crew -- --after JOB` starts a new attempt that takes the reasons to Tirion. Each step is saved once, so a restart never repeats a finished fix.
+The crew cannot merge. If the gate or the reviewer rejects a repair, `npm run crew -- --after JOB` starts a new attempt that takes the reasons to Tirion. When the reviewer raises a question only the owner can settle, add `--answer "your decision"`. An answer cannot override a failed check. Each step is saved once, so a restart never repeats a finished fix.
 
 Run it from a clean clone of `main` with [Tirion](https://github.com/tirioncode/tirion) signed in to Claude and `gh` signed in to GitHub:
 

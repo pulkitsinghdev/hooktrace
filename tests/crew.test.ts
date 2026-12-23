@@ -68,6 +68,17 @@ async function finished(options:Parameters<typeof fixture>[0]={prGate:'ERROR'}){
  return {...first,next:randomUUID()}
 }
 
+// A job its reviewer rejected. The fake reviewer accepts from then on.
+async function turnedDown(){
+ const options={decision:'reject'}
+ const first=fixture(options)
+ await expect(crew(first.id,first.deps)).rejects.toThrow('no pull request')
+ options.decision='accept'
+ return {...first,next:randomUUID()}
+}
+const answer='The archive may be refused outside the working folder'
+const of=(repo:string,job:string,name:string)=>JSON.parse(readFileSync(join(repo,'runs','crew',job,name+'.json'),'utf8'))
+
 describe('night crew',()=>{
  it('runs every step and opens one pull request with a clean commit',async()=>{
    const {id,repo,dir,deps,publish,prompts,saved,tirion}=fixture()
@@ -190,10 +201,71 @@ describe('night crew',()=>{
    expect(tirion).toHaveBeenCalledTimes(3)
    expect(existsSync(join(repo,'runs','crew',next))).toBe(false)
  })
- it('does not follow an unfinished job',async()=>{
-   const {id,deps}=fixture({decision:'reject'})
-   await expect(crew(id,deps)).rejects.toThrow('no pull request')
-   await expect(crew(randomUUID(),deps,{after:id})).rejects.toThrow('not finished')
+ it('does not follow an unfinished job, and an answer does not change that',async()=>{
+   const {id,deps}=fixture({check:1})
+   await expect(crew(id,deps)).rejects.toThrow('Checks failed')
+   await expect(crew(randomUUID(),deps,{after:id,answer})).rejects.toThrow('not finished')
+ })
+ it('passes the reviewer reason and the owner answer to the next job',async()=>{
+   const {id,next,repo,deps,publish,prompts,log}=await turnedDown()
+   await expect(crew(next,deps,{after:id,answer})).resolves.toMatchObject({gate:{status:'OK'}})
+   expect(of(repo,next,'lessons')).toEqual({url:null,conditions:[],issues:[],reason:'looks right'})
+   const [scout,fix,review]=prompts.slice(3)
+   for(const prompt of [scout,fix,review]){
+     expect(prompt).toContain('"reason":"looks right"')
+     expect(prompt).toContain('Owner\'s decision')
+     expect(prompt).toContain(answer)
+   }
+   expect(fix).toContain('rejected by the reviewer')
+   expect(fix).toContain('+const a=1')
+   expect(review).toContain('cannot waive a failed check, a finding, a suppression comment or a weakened test')
+   // Without an answer the instructions are the same as before.
+   expect(prompts[2].split('\n')[0]).not.toContain('Owner')
+   expect(review.startsWith(prompts[2].split('\n')[0])).toBe(true)
+   expect(publish.mock.calls[0][0].body).toContain('> '+answer)
+   expect(readFileSync(join(repo,'runs','crew',next,'log.jsonl'),'utf8')).toContain(answer)
+   expect(log().filter(l=>l.step==='owner')).toEqual([])
+ })
+ it('keeps the gate lessons when the follow-up itself was rejected by the reviewer',async()=>{
+   const options:{prGate:string,decision?:string}={prGate:'ERROR'}
+   const {id,next,repo,deps,prompts}=await finished(options), third=randomUUID()
+   options.decision='reject'
+   await expect(crew(next,deps,{after:id})).rejects.toThrow('no pull request')
+   options.decision='accept'
+   await crew(third,deps,{after:next})
+   expect(of(repo,third,'lessons')).toEqual({...of(repo,next,'lessons'),url:null,reason:'looks right'})
+   expect(of(repo,third,'lessons').conditions).toHaveLength(1)
+   expect(prompts.at(-1)).not.toContain('Owner')
+ })
+ it('does not let an answer override failed checks',async()=>{
+   const {id,next,repo,deps,publish}=await turnedDown()
+   deps.check=()=>1
+   await expect(crew(next,deps,{after:id,answer})).rejects.toThrow('Checks failed')
+   expect(of(repo,next,'reviewer')).toMatchObject({answer:'accept',decision:'reject'})
+   expect(publish).not.toHaveBeenCalled()
+ })
+ it.each(['src/a.ts','untracked.ts'])('does not follow a rejected job whose %s changed',async name=>{
+   const {id,next,repo,dir,deps,tirion}=await turnedDown()
+   writeFileSync(join(dir,'worktree',name),'changed\n')
+   await expect(crew(next,deps,{after:id})).rejects.toThrow('Earlier worktree changed')
+   git(['add','-A'],join(dir,'worktree'))
+   await expect(crew(next,deps,{after:id})).rejects.toThrow('Earlier worktree changed')
+   expect(tirion).toHaveBeenCalledTimes(3)
+   expect(existsSync(join(repo,'runs','crew',next))).toBe(false)
+ })
+ it('keeps the answer through a restart',async()=>{
+   const {id,next,deps,publish,prompts}=await turnedDown()
+   await expect(crew(next,deps,{after:id,answer,drill:true})).rejects.toThrow('killed')
+   await crew(next,deps)
+   expect(prompts.at(-1)).toContain(answer)
+   expect(publish.mock.calls[0][0].body).toContain(answer)
+ })
+ it.each([['without --after',{answer}],['that is empty',{after:randomUUID(),answer:''}],['with a line break',{after:randomUUID(),answer:'yes\nno'}]])(
+   'refuses an answer %s before anything is created',async(_case,options)=>{
+   const {id,dir,deps,tirion}=fixture()
+   await expect(crew(id,deps,options)).rejects.toThrow('answer')
+   expect(existsSync(dir)).toBe(false)
+   expect(tirion).not.toHaveBeenCalled()
  })
  it('does not learn from an analysis of another commit',async()=>{
    const {id,next,deps,tirion,state}=await finished()
@@ -327,14 +399,18 @@ describe('command line',()=>{
  const job=randomUUID()
  it.each([
    [[],{drill:false}],[['--drill'],{drill:true}],[['--resume',job],{resume:job,drill:false}],
-   [['--after',job],{drill:false,after:job}],[['--drill','--after',job],{drill:true,after:job}],[['--after',job,'--drill'],{drill:true,after:job}]
+   [['--after',job],{drill:false,after:job}],[['--drill','--after',job],{drill:true,after:job}],[['--after',job,'--drill'],{drill:true,after:job}],
+   [['--after',job,'--answer','yes, refuse it'],{drill:false,after:job,answer:'yes, refuse it'}],
+   [['--answer','x'.repeat(500),'--after',job],{drill:false,after:job,answer:'x'.repeat(500)}]
  ])('reads %j',(args,parsed)=>expect(parseArgs(args)).toEqual(parsed))
  it.each([
    ['--bogus'],['--drill','now'],['--drill','--resume',job],['--resume'],['--resume',job,'--drill'],
-   ['--after'],['--after',job,'--after',job]
+   ['--after'],['--after',job,'--after',job],['--answer','yes'],['--after',job,'--answer'],['--after',job,'--answer','a','--answer','b']
  ])('refuses %j with the usage',(...args)=>expect(()=>parseArgs(args)).toThrow('Usage: npm run crew'))
  it.each([['--resume','../escape'],['--after','../escape']])('refuses the job ID in %j',(...args)=>
    expect(()=>parseArgs(args)).toThrow('Invalid UUID'))
+ it.each(['',' ','x'.repeat(501),'yes\nno','yes\rno','yes\u2028no'])('refuses the answer %j',text=>
+   expect(()=>parseArgs(['--after',job,'--answer',text])).toThrow('one line'))
  // One real process, to prove the script itself refuses. Loading it can take 20 seconds.
  it('refuses an unknown job before anything starts',()=>{
    const cwd=mkdtempSync(join(tmpdir(),'hooktrace-crew-cli-'))
