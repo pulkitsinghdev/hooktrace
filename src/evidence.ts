@@ -19,7 +19,7 @@ function agent(job:Meta,name:string){
  return {name,state:'Recorded',...data}
 }
 export function integrations(){
- return {transport:transportReason,provider:'openai_codex · chatgpt · gpt-6.3-astra',auth:'Not probed',
+ return {transport:transportReason,provider:'openai_codex · chatgpt · '+(process.env.HOOKTRACE_HOSTED_MODEL??'model not configured'),auth:'Not probed',
    cloud:process.env.SONAR_PROJECT_KEY&&process.env.SONAR_TOKEN?'Environment supplied, access unverified':'Local lookup not configured'}
 }
 function status(job:Meta,active:boolean,events:ReturnType<typeof history>,finished:boolean){

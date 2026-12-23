@@ -16,12 +16,19 @@ export function revision(){
 export function source(path:string){return readFileSync(path,'utf8').replaceAll('\r\n','\n')}
 export function hash(value:string){return createHash('sha256').update(value).digest('hex')}
 export const brief='Edit only write.ts. The credits table has id TEXT PRIMARY KEY and units INTEGER. A retry currently credits the same ID twice. Keep the declaration, SQL prefix through ON CONFLICT(id), quotes and formatting unchanged. Replace the update action with the SQLite conflict action that leaves an existing row untouched. No other changes, no commands, no commits. Two distinct IDs must still yield two credits.'
-const profile='chatgpt',model='gpt-6.3-astra'
+const profile='chatgpt'
+// The hosted path is locked. Its model comes from private configuration, and without one every hosted result is refused.
+export function hostedModel(){
+ const model=process.env.HOOKTRACE_HOSTED_MODEL
+ if(!model)throw Error('Set HOOKTRACE_HOSTED_MODEL to the approved hosted model')
+ return model
+}
+const model=z.string().refine(m=>!!m&&m===process.env.HOOKTRACE_HOSTED_MODEL)
 const provider=z.literal('openai_codex')
 export const sessionId=z.string().regex(/^sess_[a-zA-Z0-9_-]{4,100}$/)
-const price=z.object({billing:z.literal('subscription'),provider_profile:z.literal(profile),provider,model:z.literal(model)})
+const price=z.object({billing:z.literal('subscription'),provider_profile:z.literal(profile),provider,model})
 const evidence=z.object({
- outcome:z.object({status:z.literal('completed')}),exit_code:z.literal(0),provider,effective_model:z.literal(model),
+ outcome:z.object({status:z.literal('completed')}),exit_code:z.literal(0),provider,effective_model:model,
  sandbox_degraded:z.literal(false),approval_bypass:z.literal(false),usage:z.object({pricing_status:z.array(price).min(1)})
 })
 const nativeResult=evidence.extend({session_id:sessionId.optional()})
@@ -76,7 +83,7 @@ export function reserve(id:string,role:Role){
  throw Error('Unknown role')
 }
 const request=z.object({sequence:z.int(),attempt:z.literal(1),response_accepted:z.literal(true),
- settlement:z.literal('settled'),requested_provider:provider,provider_profile:z.literal(profile),served_model:z.literal(model),
+ settlement:z.literal('settled'),requested_provider:provider,provider_profile:z.literal(profile),served_model:model,
  requested_service_tier:z.literal('standard'),reasoning_effort:z.literal('medium')})
 export function attempts(stdout:string,role:Role){
  const {usage:{turn}}=z.object({turn_ids:z.array(z.string()).length(1),usage:z.object({turn:z.object({
@@ -100,7 +107,7 @@ export function askTirion(prompt:string){
  const cwd=mkdtempSync(join(tmpdir(),'hooktrace-triage-'))
  try{
    const result=spawnSync(codingExecutable(),['--prompt',prompt,'--mode','build','--format','result-json',
-     '--build-provider-profile',profile,'--build-base-model',model,'--reasoning-effort','medium','--max-model-requests',String(limits.diagnosis),
+     '--build-provider-profile',profile,'--build-base-model',hostedModel(),'--reasoning-effort','medium','--max-model-requests',String(limits.diagnosis),
      '--access','manual','--deny-tool','*','--no-subagents','--no-memory-auto-save',
      '--prompt-permission-mode','fail-on-ask','--shell-sandbox','required','--timeout','90'],
      {cwd,env:filteredEnv(),shell:false,stdio:['ignore','pipe','ignore'],timeout:100000,windowsHide:true,encoding:'utf8',maxBuffer:1024*1024})
@@ -131,7 +138,7 @@ export function runWorker(id:string,live:boolean){
  save(id,'repair-task',{spec:spec.answer,digest:hash(task),input:hash(source(file))})
  reserve(id,'worker')
  const result=spawnSync(codingExecutable(),['--prompt',task,'--mode','build','--format','result-json',
-   '--build-provider-profile',profile,'--build-base-model',model,'--reasoning-effort','medium','--max-model-requests',String(limits.worker),'--timeout','220','--allow-tool','read_slice','--allow-tool','apply_patch',
+   '--build-provider-profile',profile,'--build-base-model',hostedModel(),'--reasoning-effort','medium','--max-model-requests',String(limits.worker),'--timeout','220','--allow-tool','read_slice','--allow-tool','apply_patch',
    '--access','workspace','--no-subagents','--no-memory-auto-save',
    '--prompt-permission-mode','fail-on-ask','--shell-sandbox','required'],
    {cwd,env,shell:false,stdio:['ignore','pipe','ignore'],timeout:240000,windowsHide:true,encoding:'utf8',maxBuffer:1024*1024})
