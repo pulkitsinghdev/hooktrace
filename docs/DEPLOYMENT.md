@@ -1,6 +1,6 @@
 # Deploy the free beta
 
-**Status on 23 December 2026: ready to deploy, not deployed.** The steps that create accounts or enter secrets belong to the project owner.
+**Status on 23 December 2026: deployed at https://hooktrace-beta.onrender.com** on Render Free, Neon Free and Brevo. Registration is open with an access code. The [live test](../DEVELOPMENT_STATUS.md#live-test--23-december-2026) passed. Step 7 below, opening it to everyone, has not been done. Follow this guide to run your own copy. The steps that create accounts or enter secrets belong to the project owner.
 
 ## Choice of host
 
@@ -57,7 +57,7 @@ Use a disposable mailbox and the [staging receiver](../render.receiver.yaml), wh
 7. Restart the service during the test and confirm that nothing is sent twice.
 8. Build the Morning After, check its integrity and download each export.
 9. Try to read the first workspace from a second account. Expect 403.
-10. Send a false `cf-connecting-ip` header and confirm that sign-in limits still apply.
+10. Send false `x-forwarded-for` and `true-client-ip` headers and confirm that sign-in limits still apply. Render's network refuses a false `cf-connecting-ip` header with 403 before it reaches the service.
 11. Delete the test workspace and accounts. Remove the receiver.
 
 Record the date, revision and results in [the status page](../DEVELOPMENT_STATUS.md). Do not call the beta live before this passes.

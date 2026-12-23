@@ -2,31 +2,56 @@
 
 ## Current state · 23 December 2026
 
-Branch `codex/morning-report-v1`. The hosted beta is ready to deploy and **is not deployed**. No public address has been tested. Sections after this one are dated history and describe the revision they name.
+Branch `codex/morning-report-v1`. The hosted beta is **live at https://hooktrace-beta.onrender.com**. Registration needs an access code. The deployed revision is `fce799e`. Later commits that change only documentation are not deployed. Sections after the live test are dated history and describe the revision they name.
 
-| Check on this revision | Result |
+| Check on `fce799e` | Result |
 | --- | --- |
-| Clean install and complete test suite | 385 tests passed in 31 files, none skipped, on Linux with Node 22.22.1 |
+| Complete test suite | 386 tests passed in 31 files, on Linux with Node 22.22.1 |
 | Types, lint, production build, preflight | Passed |
-| Policy and recovery drill | 40 policy checks passed. The drill was killed with SIGKILL during the scenarios, resumed there in a new process and repeated no completed stage. |
-| Coverage | 82% of lines, 69% of branches. Separate child processes are not counted. |
-| Archived evidence | Every file matches its recorded SHA-256 |
+| Clean install, policy checks, recovery drill and coverage | Passed in [GitHub Actions](https://github.com/pulkitsinghdev/hooktrace/actions/runs/51326879606) |
+
+Measured on the previous revision, `0fcbd4a`: coverage of 82% of lines and 69% of branches, not counting separate child processes, and a match between every archived evidence file and its recorded SHA-256.
 
 **Tested with a real PostgreSQL 17 server:** row policies between workspaces, migrations from version 1, a worker killed with SIGKILL after sending, two workers sharing a queue, lost database connections, a database restart under the running service, encrypted backup, and restore into a second database.
 
-**Tested over real TLS sockets on this computer:** signing, address pinning, name checks, timeouts and the staging receiver, with a test certificate authority.
+**Tested over real TLS sockets on a development computer:** signing, address pinning, name checks, timeouts and the staging receiver, with a test certificate authority.
 
-**Tested in a browser on this computer:** registration, email verification, sources, destinations, signed events, retries, dead letters, uncertain outcomes, replay, incidents, reports, settings and the playground, at desktop width and at 375 px. Email was captured, DNS and the receiver were simulated.
+**Tested in a browser on a development computer:** registration, email verification, sources, destinations, signed events, retries, dead letters, uncertain outcomes, replay, incidents, reports, settings and the playground, at desktop width and at 375 px. Email was captured, DNS and the receiver were simulated.
 
 **Not tested yet:**
 
-- any public deployment, the live email provider, or delivery over the internet to a public certificate
 - live GitHub and Stripe accounts. Signatures are tested with fixtures.
+- a destination proved with a DNS record on the live service. The live test used the file method.
+- workspace invitations by email on the live service
+- restoring a backup of the live database
 - the incident diagnosis task with a live local model
-- password reset, accepting an invitation and deletion through the browser. The server side is tested.
-- printing to PDF, screen readers, and load beyond the automated tests
+- printing to PDF, screen readers, and load beyond the tests described here
 
-**Security review on this revision.** An internal review of every public route found three gaps, now fixed: unlimited invitation email, reports that loaded a whole window of payloads into memory, and no command to remove an abusive account. No critical defect is known. This is not an independent audit. Open limits are listed in [SECURITY.md](SECURITY.md).
+**Security review.** An internal review of every public route on `0fcbd4a` found three gaps, now fixed: unlimited invitation email, reports that loaded a whole window of payloads into memory, and no command to remove an abusive account. No critical defect is known. This is not an independent audit. Open limits are listed in [SECURITY.md](SECURITY.md).
+
+## Live test · 23 December 2026
+
+Run against https://hooktrace-beta.onrender.com on Render Free and Neon Free, with email sent through Brevo. Destinations were four paths on a temporary HTTPS receiver on a second Render service. Test accounts and events were made for the test. The delivery, restart and report checks ran on `fce799e`. The steps are in the [deployment guide](docs/DEPLOYMENT.md#live-test).
+
+| Area | Observed result |
+| --- | --- |
+| Health | `/health` reported the deployed revision and `/ready` reached the database |
+| Closed registration | Refused with 403. Wrong origin 403, no session 401. Sign-in was limited with 429 after about 20 attempts, also with false `X-Forwarded-For` and `True-Client-IP` headers. A false `CF-Connecting-IP` was refused by the host's own network before it reached the service. |
+| Accounts | A missing or wrong access code gave 403. Registration, a real verification email, sign-out and sign-in worked. A reset link sent by email set a new password and ended the older sessions. |
+| Ingestion | Valid event 202, repeat 200, same ID with another body 409, wrong key, old time or altered body 401, oversized body 413. Ten simultaneous copies were stored once. |
+| Destinations | Private addresses, a cloud metadata address and plain HTTP were refused with 422. Enabling before the ownership proof was refused with 422. |
+| Delivery | Success on the first attempt. A 429 was retried after about 35 seconds and delivered. A 404 became a dead letter. A receiver that never answered left the delivery uncertain, and it was not sent again. |
+| Replay | Replaying an uncertain or delivered event was refused with 409 until the risk of a repeat was acknowledged. The acknowledged replay arrived, and the receiver counted it as a repeat. |
+| Restart | The service was redeployed while 49 events were being sent. All 49 were accepted and each was attempted once: 43 delivered and 6 uncertain. The receiver had accepted all of them and counted no further repeat. |
+| The Morning After | 55 events, 53 deliveries, 45 successful, 1 failed, 7 uncertain and 56 attempts, matching what was sent. The integrity check passed over 211 facts. The same window gave the same report again. All four exports downloaded and contained no secret. |
+| Separation | A second account received 403 for the first account's workspace |
+| Deletion | The workspace and the second account were deleted. The database then held no workspace, source, destination, event, delivery or attempt. The receiver was removed. |
+
+The server log showed no error and no 5xx response during the delivery, restart and report checks.
+
+**Found and fixed during the test.** Only one destination on a host could prove ownership with a file, because the file had to contain a single value. The file can now hold one proof on each line. The defect was reproduced with a failing test first, and the fix is in `fce799e`.
+
+**Known difference in wording.** The inbox counts successful sends, including replays, and showed 46. The report counts deliveries and showed 45. Both are correct.
 
 ## Initial release candidate
 

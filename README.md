@@ -2,7 +2,7 @@
 
 HookTrace receives your webhooks, delivers them with safe retries, and explains every outcome with evidence. It is for developers and small teams who need to know what happened to an event, not only that a server answered 200.
 
-**Status: free beta, not deployed yet.** The public address will be added here after the live checks pass. You can run everything locally today. There is no service level agreement and no independent security certification.
+**Status: free beta, live at https://hooktrace-beta.onrender.com.** The [synthetic playground](https://hooktrace-beta.onrender.com/#play) needs no account. Registration needs an access code from the owner for now. The [live test](DEVELOPMENT_STATUS.md#live-test--23-december-2026) passed on 23 December 2026. The service runs on free plans and sleeps when idle, so the first page can take about a minute. There is no service level agreement and no independent security certification. You can also run everything locally.
 
 ## What it does
 
