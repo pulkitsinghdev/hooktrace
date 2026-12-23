@@ -68,6 +68,13 @@ it('changes the password and signs out other sessions',async()=>{
  await post('/workspace/account/password',{current:passphrase,password:'a different passphrase'},200,one)
  await s.call('/workspace',one);await s.call('/workspace',two,undefined,401)
 })
+it('limits how many invitation emails one owner can cause, even across workspaces',async()=>{
+ const host=await member('host-limit@mail.example'),first=await s.workspace(host),send=(w:string,n:number,status=200)=>s.call(w+'/invite',host,{login:'guest'+n+'@mail.example',role:'viewer'},status)
+ for(let n=0;n<10;n++){const {data}=await send(first,n);await s.call(first+'/uninvite',host,{id:data.id})}
+ const before=s.mails.length
+ expect((await send(first,10,429)).data.code).toBe('invite_limit')
+ expect((await send(await s.workspace(host,'Two'),11,429)).data.code).toBe('invite_limit');expect(s.mails).toHaveLength(before)
+})
 it('lets only the invited, verified address accept an invitation once',async()=>{
  const owner=await member(fresh()),guest=fresh(),w=await s.workspace(owner)
  const invite=(await s.call(w+'/invite',owner,{login:guest,role:'operator'})).data

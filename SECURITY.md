@@ -22,6 +22,7 @@
 - Rate limits reset when the process restarts. There is no protection against large network floods beyond the host's own.
 - GitHub does not sign its delivery ID or a time. A captured request with the same body is treated as a duplicate.
 - Members who can open payloads can copy them. Openings are recorded.
+- A signed-in user can read enough data to use up the database's free monthly transfer. The database then stops until the allowance resets, and nothing is charged. Remove such accounts.
 - There is no two-factor sign-in, single sign-on or control API key yet.
 - Do not send card data, health records, government IDs or passwords.
 

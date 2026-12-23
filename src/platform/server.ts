@@ -23,7 +23,7 @@ const turnstile='https://challenges.cloudflare.com'
 export function platform(o:Options){
  const app=express(),{db,box,origin}=o,limits:Limits={...defaults,...o.limits},host=new URL(origin).host,dist=o.dist??'dist'
  const secure=origin.startsWith('https:'),room=capacity(db,limits)
- const eventQuota=limiter(90),controlQuota=limiter(90),readQuota=limiter(600),reportQuota=limiter(30),forged=limiter(1000),wake=o.wake??(()=>{})
+ const eventQuota=limiter(90),controlQuota=limiter(90),readQuota=limiter(600),reportQuota=limiter(30),reportHours=limiter(120,3600),invites=limiter(10,86400,5000,'You can send 10 invitations a day','invite_limit'),forged=limiter(1000),wake=o.wake??(()=>{})
  const extra=o.captcha?' '+turnstile:''
  const policy=`default-src 'self'; script-src 'self'${extra}; frame-src${extra||" 'none'"}; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`
  const ip=(req:express.Request)=>(o.clientIp&&req.get(o.clientIp))||req.socket.remoteAddress||'unknown'
@@ -135,7 +135,7 @@ export function platform(o:Options){
   const q=z.object({from:z.iso.datetime({offset:true}).optional(),to:z.iso.datetime({offset:true}).optional(),hours:z.coerce.number().int().min(1).max(168).default(12)}).parse(c.req.query)
   const now=new Date((await one(t,'select now() as at'))!.at),to=q.to?new Date(q.to):now,from=q.from?new Date(q.from):new Date(to.getTime()-q.hours*3600000)
   requireThat(to<=now&&from<to&&to.getTime()-from.getTime()<=7*86400000,422,'Choose a past window of up to seven days','invalid_window')
-  reportQuota(c.space)
+  reportQuota(c.space);reportHours(c.space)
   return build(await collect(t,box,c.space,{from,to},o.accounts==='email'?'cloud-workspace':'local-workspace'))
  }
  const parts={summary:(r:Report)=>r.summary,metrics:(r:Report)=>r.metrics,timeline:(r:Report)=>r.timeline,handovers:(r:Report)=>r.record.handovers,evidence:(r:Report)=>r.record.facts,ledger:(r:Report)=>r.ledger,comic:(r:Report)=>r.comic,replay:(r:Report)=>r.record.recoveries,
@@ -182,6 +182,8 @@ export function platform(o:Options){
   const role=await db.tx({space,actor},t=>membership(t,space,actor))
   permitted(action,role)
   controlQuota(space)
+  // Invitations reach people outside the service, so the person sending them is limited across workspaces.
+  if(action==='invite'&&o.accounts==='email')invites(actor)
   if(action==='verify'){
    const dest=await db.tx({space,actor},t=>one(t,'select url,challenge,method from ht_dest where space=$1 and id=$2 and deleted is null',space,uuid.parse(req.body?.id)))
    requireThat(dest)

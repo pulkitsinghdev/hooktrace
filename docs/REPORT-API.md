@@ -15,7 +15,7 @@ The label travels with every part and export, so synthetic, local and hosted dat
 
 ## Routes
 
-Add `hours` (1 to 168, default 12), or `from` and `to` in ISO 8601. Fix both to get the same report again. Any member can read. Each workspace can build 30 reports a minute.
+Add `hours` (1 to 168, default 12), or `from` and `to` in ISO 8601. Fix both to get the same report again. Any member can read. Each workspace can build 30 reports a minute and 120 an hour. Up to 4 MB of stored payloads, oldest first, are hashed again for each report. The report says how many were left out.
 
 | Route | Content |
 | --- | --- |

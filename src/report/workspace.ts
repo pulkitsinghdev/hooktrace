@@ -5,7 +5,7 @@ import {fact} from './engine.ts'
 import {trace,type Item} from './trace.ts'
 import type {Action,Execution,Fact,Handover,Performed,Record_,Recovery,SourceKind,Span} from './types.ts'
 
-const cap=2000,recheckBytes=20_000_000
+const cap=2000,recheckBytes=4_000_000
 const iso=(d:Date|string)=>new Date(d).toISOString()
 const short=(id:string)=>id.slice(0,8)
 // These history entries repeat what an event or attempt record already says.
@@ -14,7 +14,7 @@ const changes=['cancel','replay','approve','reject','retry lifetime expired','de
 const titles:Record<string,string>={replay:'Requested a replay',approve:'Approved a replay',reject:'Rejected a replay',cancel:'Cancelled a delivery',resolve:'Resolved an incident',verify:'Verified a destination',pause:'Paused a destination',rotate:'Rotated a source secret',revoke:'Revoked a source secret',erase:'Deleted a payload',purge:'Deleted a payload',
  deliver:'Sent a stored event',diagnose:'Asked for a diagnosis','task-approve':'Approved a diagnosis','task-reject':'Rejected a diagnosis','task-receipt':'Uploaded a diagnosis receipt',source:'Added a source',destination:'Added a destination','source-delete':'Deleted a source','destination-delete':'Deleted a destination','destination-rotate':'Rotated a destination secret'}
 
-export async function collect(t:DB,box:Vault,space:string,asked:{from:Date,to:Date},kind:SourceKind):Promise<Record_>{
+export async function collect(t:DB,box:Vault,space:string,asked:{from:Date,to:Date},kind:SourceKind,recheck=recheckBytes):Promise<Record_>{
  const gaps:string[]=[],notes=['Times come from the database clock. Refused requests are recorded at most once an hour for each source.']
  let from=asked.from
  const to=asked.to
@@ -28,18 +28,19 @@ export async function collect(t:DB,box:Vault,space:string,asked:{from:Date,to:Da
  const member=new Map((await all(t,'select actor from ht_member where space=$1 order by actor',space)).map((m,i)=>[m.actor as string,'Member '+String.fromCharCode(65+i%26)]))
  const who=(actor:string|null)=>actor?member.get(actor)??'Former member':'HookTrace'
 
- let budget=recheckBytes
- const events=await all(t,'select id,source,digest,created,kind,bytes,body from ht_event where space=$1 and created>=$2 and created<=$3 order by created,id',space,from,to)
+ // The database applies the size limit, so a large window never loads every payload into memory.
+ const events=await all(t,`select id,source,digest,created,kind,bytes,body is not null as retained,case when sum(case when body is null then 0 else coalesce(bytes,65536) end) over(order by created,id)<=$4 then body end as body
+  from ht_event where space=$1 and created>=$2 and created<=$3 order by created,id`,space,from,to,recheck)
  let mismatched=0,skipped=0
  for(const e of events){
   let proof:Fact['proof']
-  if(e.body&&(budget-=e.bytes??65536)>=0){
+  if(e.body){
    // The stored payload is opened and hashed again. A match shows the record is still what was accepted.
    let same=false
    try{same=hash(box.open(space+':event:'+e.id,e.body))===e.digest}catch{/* unreadable counts as a mismatch */}
    if(same)proof='digest matched';else mismatched++
-  }else if(e.body)skipped++
-  facts.push(fact({id:'event:'+e.id,type:'event',at:iso(e.created),subject:e.id,label:'Event accepted',detail:{source:e.source,payloadSha256:e.digest,type:e.kind,bytes:e.bytes,payload:e.body?'retained':'deleted'},proof}))
+  }else if(e.retained)skipped++
+  facts.push(fact({id:'event:'+e.id,type:'event',at:iso(e.created),subject:e.id,label:'Event accepted',detail:{source:e.source,payloadSha256:e.digest,type:e.kind,bytes:e.bytes,payload:e.retained?'retained':'deleted'},proof}))
  }
  if(mismatched)gaps.push(mismatched+' stored payloads no longer match the digest taken at receipt.')
  if(skipped)gaps.push(skipped+' payload digests were not rechecked because of the size limit.')

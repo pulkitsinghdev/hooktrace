@@ -16,6 +16,7 @@ unset HOOKTRACE_OWNER_URL
 | `backup [file]`, `restore <file>` | Encrypted snapshot / load into an empty database |
 | `rekey` | Encrypts stored values again with the first key in the key file |
 | `feedback` | Shows messages from users |
+| `remove <email>` | Deletes an abusive account and every workspace it owns. This cannot be undone, so back up first. |
 
 ## Watch
 
@@ -56,5 +57,6 @@ Redeploy the previous commit in the host dashboard. Code from before a schema ch
 | Possible data exposure or a broken tenant boundary | Suspend the service in the host dashboard. Keep the logs. Rotate every secret. Tell affected people. |
 | Delivery to a wrong or hostile host | Pause the destination. Every send needs a fresh ownership proof, so removing the record also stops it. |
 | Queue does not move | Check `/ready` and `workerLastSuccess`, then restart. Expired leases become uncertain and are not sent again. |
+| Abuse by one account | Run `backup`, then `remove <email>` |
 | Sign-up abuse | Set `HOOKTRACE_SIGNUP=closed` and restart |
 | `check` finds a mismatch | Stop the service, make a backup and investigate before changing rows |

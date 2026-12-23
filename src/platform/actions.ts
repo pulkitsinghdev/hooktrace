@@ -171,6 +171,8 @@ export const actions:Record<string,Action>={
   const login=anyLogin(o).parse(i.login),value=token()
   requireThat(!await one(t,'select 1 as x from ht_member m join ht_account a on a.id=m.actor where m.space=$1 and a.login=$2',space,login),409,'Already a member','already_member')
   requireThat(!await one(t,'select 1 as x from (select actor from ht_member where space=$1 union all select id from ht_invite where space=$1 and login<>$2) p offset $3',space,login,limits.members-1),429,'Member limit reached','limit')
+  // The history survives a restart, so the daily limit does too.
+  requireThat(!await one(t,"select 1 as x from ht_log where space=$1 and kind='invite' and at>now()-interval '1 day' offset 9",space),429,'You can send 10 invitations a day','invite_limit')
   const row=(await one(t,`insert into ht_invite(space,login,role,digest,expires) values($1,$2,$3,$4,now()+interval '3 days')
    on conflict(space,login) do update set role=excluded.role,digest=excluded.digest,expires=excluded.expires,created=now() returning id`,space,login,i.role,hash(value)))!
   return {id:row.id,link:o.origin+'/#invite='+value,login}

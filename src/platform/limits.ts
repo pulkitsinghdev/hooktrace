@@ -3,17 +3,17 @@ import {one,requireThat,type Database,type DB} from './store.ts'
 export type Limits={accounts:number,spaces:number,members:number,sources:number,destinations:number,eventsPerDay:number,bytesPerDay:number,totalEventsPerDay:number,storageBytes:number,payloadBytes:number}
 export const defaults:Limits={accounts:200,spaces:3,members:10,sources:10,destinations:10,eventsPerDay:1000,bytesPerDay:5_000_000,totalEventsPerDay:20000,storageBytes:700_000_000,payloadBytes:65536}
 // Counts in memory for one process. Durable daily quotas live in the database.
-export function limiter(max:number,seconds=60,size=5000){
+export function limiter(max:number,seconds=60,size=5000,message='Rate limit reached. Try again shortly.',code='rate_limited'){
  const buckets=new Map<string,number>()
  let until=0
  const roll=()=>{if(Date.now()>=until){buckets.clear();until=Date.now()+seconds*1000}}
  const take=(key:string)=>{
   roll()
   const n=buckets.get(key)??0
-  requireThat(n<max&&(n>0||buckets.size<size),429,'Rate limit reached. Try again shortly.','rate_limited')
+  requireThat(n<max&&(n>0||buckets.size<size),429,message,code)
   buckets.set(key,n+1)
  }
- const check=(key:string)=>{roll();requireThat((buckets.get(key)??0)<max,429,'Rate limit reached. Try again shortly.','rate_limited')}
+ const check=(key:string)=>{roll();requireThat((buckets.get(key)??0)<max,429,message,code)}
  return Object.assign(take,{check})
 }
 // Service-wide totals are read at most once a minute. New work stops before the free allowance is reached.

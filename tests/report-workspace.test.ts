@@ -1,6 +1,7 @@
 import {afterAll,beforeAll,describe,expect,it} from 'vitest'
 import {step} from '../src/platform/delivery.ts'
 import {verify} from '../src/report/engine.ts'
+import {collect} from '../src/report/workspace.ts'
 import {service,type Json,type Service} from './support/service.ts'
 
 describe.each(['pglite','postgres'] as const)('workspace report on %s',kind=>{
@@ -24,6 +25,14 @@ it('reports what the records show',()=>{
  expect(r.record.source).toEqual({kind:'local-workspace',label:'Local workspace'});expect(r.ledger.find((c:Json)=>c.id==='received').trust).toBe('VERIFIED')
  expect(r.attention.proposed).toEqual([expect.objectContaining({severity:'high'})]);expect(r.attention.performed.map((p:Json)=>p.title)).toContain('Requested a replay')
  expect(r.record.recoveries).toHaveLength(2);expect(verify(r)).toMatchObject({ok:true,problems:[]})
+})
+it('reads payloads only up to the recheck limit',async()=>{
+ const space=w.split('/')[2],now=new Date(),from=new Date(now.getTime()-3600000)
+ let bodies=0
+ const report=await s.db.tx({space},t=>collect({query:async(sql,values)=>{const x=await t.query(sql,values);bodies+=x.rows.filter(row=>row.body).length;return x}},s.box,space,{from,to:now},'local-workspace',20))
+ // Payloads here are 11 to 14 bytes, so only the first fits into 20.
+ expect(bodies).toBe(1);expect(report.facts.filter(f=>f.type==='event'&&f.proof)).toHaveLength(1)
+ expect(report.gaps.join(' ')).toContain('3 payload digests were not rechecked')
 })
 it('gives the same report for the same window later',async()=>{
  await s.push(source,'after','later');await send(200)

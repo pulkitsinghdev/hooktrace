@@ -8,7 +8,7 @@ import {keyring,rekey,vault} from './store.ts'
 
 // Operator commands that need the database owner. Run them on your own computer, never in the web process.
 const command=process.argv[2],owner=process.env.HOOKTRACE_OWNER_URL
-const commands=['setup','migrate','status','feedback','rekey','check','backup','restore']
+const commands=['setup','migrate','status','feedback','rekey','check','backup','restore','remove']
 const usage='Usage: HOOKTRACE_OWNER_URL=… npm run hosted -- '+commands.join(' | ')
 // Keys come from a file so they never appear in shell history.
 const keys=()=>keyring(readFileSync(resolve(process.env.HOOKTRACE_KEY_FILE??'runs/hosted/master-keys'),'utf8').trim())
@@ -35,6 +35,15 @@ async function main(){
    openIncidents:(await all(t,"select count(*)::int as n from ht_incident where state='open'"))[0].n,mailToday:(await all(t,'select sent from ht_mail where day=current_date'))[0]?.sent??0,
    lastWorker:(await all(t,'select started,seen,stopped from ht_worker order by seen desc limit 1'))[0]??null})),null,2))
   if(command==='feedback')console.log(JSON.stringify(await db.owner(t=>all(t,'select created,message from ht_feedback order by created desc limit 100')),null,2))
+  if(command==='remove'){
+   const login=(process.argv[3]??'').trim().toLowerCase()
+   console.log(JSON.stringify(await db.owner(async t=>{
+    const found=(await all(t,"select a.id,(select count(*)::int from ht_member m where m.actor=a.id and m.role='owner') as owned from ht_account a where a.login=$1",login))[0]
+    if(!found)throw Error('No account uses that address')
+    await t.query('select ht_drop_account($1)',[found.id])
+    return {removed:true,workspacesDeleted:found.owned}
+   })))
+  }
   if(command==='rekey'){
    const ring=keys()
    if(ring.length<2)throw Error('List the new key first, then the old key')

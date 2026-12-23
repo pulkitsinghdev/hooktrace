@@ -51,7 +51,7 @@ One Node process serves the UI and API and runs the delivery worker. State lives
 
 ## Beta limits
 
-Each workspace has 1,000 new events and 5 MB a day, 64 KB for each payload, and 10 sources, destinations and members. Payloads are kept for 7 days unless you choose 1 to 30. On free hosting the service sleeps when idle, and the first request can take about a minute. Keep your sender's own retries on. Do not send card data, health records, government IDs or passwords.
+Each workspace has 1,000 new events and 5 MB a day, 64 KB for each payload, 10 sources, destinations and members, and 10 invitations a day. Payloads are kept for 7 days unless you choose 1 to 30. On free hosting the service sleeps when idle, and the first request can take about a minute. Keep your sender's own retries on. Do not send card data, health records, government IDs or passwords.
 
 ## Contribute and give feedback
 
