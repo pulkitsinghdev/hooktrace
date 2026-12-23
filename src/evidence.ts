@@ -7,7 +7,12 @@ import {verification} from './roles.ts'
 
 function agent(job:Meta,name:string){
  const value=read(job.id,name)
- if(!value)return read(job.id,name+'-started')?{name,state:'No completed receipt',usage:undefined}:undefined
+ if(!value){
+   const intent=read(job.id,name+'-started')
+   if(!intent)return
+   const pending=z.object({job:z.literal(job.id),source:z.literal(name),target:z.string(),started:z.iso.datetime()}).safeParse(intent)
+   return {name,state:'No completed receipt',usage:undefined,started:pending.data?.started,target:pending.data?.target}
+ }
  const data=z.object({job:z.literal(job.id),source:z.literal(name),target:z.string(),started:z.iso.datetime(),completed:z.iso.datetime(),
    answer:z.object({finding:z.string().optional(),decision:z.string().optional(),reason:z.string().optional()}),
    usage:z.object({provider_request_attempts:z.int(),input_tokens:z.int(),output_tokens:z.int()})}).parse(value)

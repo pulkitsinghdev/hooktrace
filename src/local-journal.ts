@@ -86,6 +86,47 @@ function existing(path:string,allowHotRecovery=false){
  try{db.exec('PRAGMA busy_timeout=3000; PRAGMA trusted_schema=OFF; PRAGMA query_only=ON');return db}
  catch(e){db.close();throw e}
 }
+
+// Inspection never opens a writable connection, claims a role or invokes a provider.
+export function journalIndex(directory:string){
+ const db=existing(directory)
+ if(!db)return []
+ try{
+  return db.prepare("SELECT job_id, body, digest FROM snapshots WHERE name='measurements'").all().flatMap(row=>{
+   try{
+    const record=z.object({jobId:z.uuid(),revision,value:z.object({rows:z.array(z.object({started:iso})).min(1)})}).parse(unpack(row))
+    if(record.jobId!==row.job_id)return []
+    return [{id:record.jobId,revision:record.revision,start:record.value.rows[0].started}]
+   }catch{return []}
+  })
+ }finally{db.close()}
+}
+
+export function inspectJournal(directory:string,jobId:string,rev:string){
+ const db=existing(directory)
+ if(!db)throw Error('Missing journal')
+ try{
+  db.exec('BEGIN')
+  const snapshots=new Map<string,unknown>()
+  for(const row of db.prepare('SELECT * FROM snapshots WHERE job_id=?').all(jobId)){
+   const name=id.parse(row.name)
+   snapshots.set(name,snapshotSchema(jobId,rev,name).parse(unpack(row)).value)
+  }
+  const turns:Verified[]=[]
+  for(const name of role.options){
+   const row=db.prepare('SELECT * FROM intents WHERE job_id=? AND role=?').get(jobId,name)
+   if(!row)continue
+   const entry=intent.parse(unpack(row))
+   if(entry.jobId!==jobId||entry.revision!==rev||entry.role!==name)throw Error('Unexpected journal identity')
+   const {jobId:job,revision:r,model,measurementDigest,transport}=entry
+   const {current}=validateState(db,{v:1,jobId:job,revision:r,model,measurementDigest,transport},entry)
+   if(!current)throw Error('Missing native intent')
+   turns.push(current)
+  }
+  return {snapshots,turns}
+ }finally{db.close()}
+}
+
 function openJournal(path:string){
  const {dir,file}=pathFor(path);privateDir(dir);safeDir(dir)
  try{const fd=openSync(file,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL,0o600);closeSync(fd);syncDir(dir)}

@@ -1,4 +1,5 @@
 import express from 'express'
+import {nativeEvidence,nativeJobs} from './native-report.ts'
 import {spawn,type ChildProcess} from 'node:child_process'
 import {z} from 'zod'
 import {create,list,log,workspace,type Meta} from './store.ts'
@@ -15,6 +16,12 @@ const action=z.discriminatedUnion('action',[
 ])
 export function dashboard(spawnRunner=spawn){
  const app=express()
+ function readRun(id:string){
+   const job=nativeJobs().find(j=>j.id===id)
+   if(!job)return evidence(jobById(id),running?.id===id)
+   try{return nativeEvidence(job)}
+   catch{return {meta:job,state:'Unverified · inspect local journal',history:[],canResume:false}}
+ }
  let running:{child:ChildProcess,id:string}|undefined
  function launch(job:Meta){
    const {id}=job
@@ -41,14 +48,14 @@ export function dashboard(spawnRunner=spawn){
  app.use(express.json({limit:'2kb'}))
  app.get('/api/settings',(_req,res)=>res.json({spaces:workspaces(),integrations:integrations(),running:running?.id}))
  app.post('/api/spaces',(req,res)=>res.json(updateSpace(req.body)))
- app.get('/api/jobs',(_req,res)=>res.json(list().filter(x=>!['unit-test','offline-regression'].includes(x.revision))))
+ app.get('/api/jobs',(_req,res)=>res.json([...list(),...nativeJobs()].sort((a,b)=>b.start.localeCompare(a.start)).filter(x=>!['unit-test','offline-regression'].includes(x.revision))))
  app.post('/api/evidence',(req,res)=>{
    const {id}=z.strictObject({id:z.string().uuid()}).parse(req.body)
-   res.json(evidence(jobById(id),running?.id===id))
+   res.json(readRun(id))
  })
  app.get(['/api/jobs/:id','/api/jobs/:id/report'],(req,res)=>{
    const id=z.string().uuid().parse(req.params.id)
-   const result=evidence(jobById(id),running?.id===id)
+   const result=readRun(id)
    if(req.path.endsWith('/report'))res.attachment('hooktrace-'+id+'.json')
    res.json(result)
  })
