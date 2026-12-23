@@ -1,0 +1,1 @@
+{"id":"evt_test_0001","object":"event","type":"payment_intent.succeeded","livemode":false,"data":{"object":{"id":"pi_test_0001","object":"payment_intent","amount":1000,"currency":"usd"}}}

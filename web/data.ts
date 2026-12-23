@@ -2,10 +2,10 @@ import {useEffect,useState} from 'react'
 import type {Meta,Workspace} from '../src/store.ts'
 import type {Receipt} from '../src/worker.ts'
 export type Row={started?:string,ended?:string,deliveries?:{at:string,id:string,bytes:number,status:number}[],name:string,effects:number,codes:number[],timeline:string[],pass:boolean,expected:number}
-export type Run={meta:Meta,state?:string,owned?:boolean,canResume?:boolean,requiresApproval?:boolean,approval?:{at:string},
+export type Run={meta:Meta,native?:{schedule?:{cycle:number,interval:number,scheduled:number,elapsed:number},measurementHash?:string,fixture:string,model:string,ended?:string,issues:string[]},state?:string,owned?:boolean,canResume?:boolean,requiresApproval?:boolean,approval?:{at:string},
  proposal?:{digest:string,file:string,before:string,after:string},checkpoint?:{phase:string,next:string[],completed:string[]},
  incomplete?:string[],reused?:string[],observedAttempts?:number,invocationIntents?:number,accountingComplete?:boolean,
- agents?:{name:string,state:string,started?:string,completed?:string,target?:string,answer?:{decision?:string,finding?:string,reason?:string},usage?:{provider_request_attempts:number}}[],history:{event:string,at:string,detail:string}[],
+ agents?:{receiptDigest?:string,priorReceiptDigest?:string|null,ended?:string,name:string,state:string,started?:string,completed?:string,target?:string,answer?:{count?:number,decision?:string,finding?:string,reason?:string},usage?:{provider_request_attempts:number}}[],history:{event:string,at:string,detail:string}[],
  map?:{label:string,file:string,line:number}[],
  contract?:{route:string,profile:string,assumptions:string[]},
  scenarios?:Row[],plan?:{confirmed:boolean,brief:string},worker?:Receipt,

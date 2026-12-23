@@ -1,5 +1,5 @@
 import {useState,type ReactNode} from 'react'
-import {CheckCircle2,CircleDashed,ArrowRight,TriangleAlert} from 'lucide-react'
+import {CheckCircle2,CircleDashed,TriangleAlert} from 'lucide-react'
 import {clock,type Run,type useEvidence} from './data.ts'
 type Props={run:Run,controls?:ReturnType<typeof useEvidence>}
 const roles={map:'Repository mapper',contract:'Contract analyst',scenarios:'Scenario engineer',plan:'Repair planner',worker:'Coding worker',verify:'Verification',report:'Reporter'}
@@ -86,18 +86,4 @@ export function Audit({run}:Props){
  return <Panel title="Recovery and audit"><code>runs/{run.meta.id} · {run.checkpoint?.phase} · next {run.checkpoint?.next.join(', ')||'—'}</code><p>Outstanding · {run.incomplete?.join(', ')||'—'}</p><label><input type="checkbox" checked={all} onChange={e=>toggle(e.target.checked)}/> Recovery events only</label>
  {run.history.filter(e=>!all||['interrupt','resume','retained','checkpoint','skipped'].includes(e.event)).map((e,i)=><div className="line" key={i}><code>{e.at}</code><b>{e.event}</b><span>{e.detail}</span></div>)}</Panel>
 }
-export function Report({run,controls}:Props){
- const link=!controls?.snapshot&&<a download href={'/api/jobs/'+run.meta.id+'/report'}>Export private JSON report</a>
- const info=<Panel title="Execution record"><code>runs/{run.meta.id} · {run.meta.start}</code>
- <p>{run.state} · {run.meta.workspace?.name??'Sample'} · {run.meta.mode}</p>
- <p>Model intents {run.invocationIntents??'unknown'} · observed attempts {run.observedAttempts??'unknown'} {run.accountingComplete?'':'· accounting incomplete'}</p>
- <p>Reused · {run.reused?.join(', ')||'—'}</p>{link}</Panel>
- const r=run.report
- if(!r)return <>{info}<Panel title="Morning report">No completed report. Inspect Recovery and audit before resuming.</Panel></>
- return <>{info}<Panel title="Morning report"><Badge value={r.decision}/><p>{r.ended} · {r.recoveries} recoveries</p>
- <p>Baseline failures · {r.findings.join(', ')||'none'}</p>
- <p>After verification · {run.verify?.after.length?r.remaining.join(', ')||'all scenarios passed':'no results'}</p>
- <p>Failed checks · {r.failedChecks.join(', ')||'none recorded'}</p>
- <p>Worker · {run.worker?.kind} · gate {run.verify?.gate.status}</p><p>{r.limit}</p></Panel>
- <Panel title="Human action"><p className="flex items-center gap-3"><ArrowRight size={18}/>{r.action}</p></Panel></>
-}
+export {Report} from './report.tsx'

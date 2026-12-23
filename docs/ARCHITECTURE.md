@@ -1,6 +1,45 @@
-# HookTrace architecture
+# Architecture
 
-## Context and trust boundaries
+HookTrace has two parts. The **workspace service** is the product. The **receiver experiment** is a local lab that measures one synthetic receiver and produced the archived six-hour run. They share the report engine and nothing else.
+
+## Workspace service
+
+~~~mermaid
+flowchart LR
+  S["Webhook sender"] -->|signed request| A["Express API"]
+  B["Browser console"] --> A
+  A --> P[("PostgreSQL")]
+  W["Delivery worker, same process"] --> P
+  W -->|proof check, then signed HTTPS| R["Your receiver"]
+  P --> M["Morning After engine"]
+  M --> B
+  O["Operator's computer"] -.->|optional diagnosis receipt| A
+~~~
+
+| Part | Files |
+| --- | --- |
+| Accounts, sessions, email | `accounts.ts`, `mail.ts`, `limits.ts` |
+| Ingestion and provider signatures | `server.ts`, `providers.ts` |
+| Destinations, TLS transport, queue | `network.ts`, `rules.ts`, `delivery.ts` |
+| Data, migrations, encryption, backup | `db.ts`, `migrations.ts`, `store.ts`, `dump.ts` |
+| Start commands | `hosted.ts`, `admin.ts`, `start.ts` |
+| Reports | `src/report/` |
+
+**Accepting an event.** The signature is checked over the raw bytes. One transaction then locks the source, looks for a duplicate, counts the quota, stores the encrypted payload, creates the deliveries and writes the history. The sender gets 202 only after the commit.
+
+**Sending.** The worker claims one due job with `for update skip locked` and a 60-second lease, and records the attempt before any network use. It resolves the host, refuses private addresses, proves ownership again and connects to that exact address with normal certificate checks. The request is written only after the TLS session is verified. A failure before that point is safe to retry. A failure after it is uncertain.
+
+**After a crash.** An expired lease becomes uncertain and opens an incident. It is never sent again without a person, because the receiver may already have the event. The worker sleeps until the next due time, so an idle database can sleep too.
+
+**Separation.** Every transaction switches to the `hooktrace_app` role and names its workspace. Row policies compare that name with every row. The few operations that cross workspaces are fixed database functions that return the minimum. The hosted process refuses to start with an owner or superuser role.
+
+**Encryption.** Payloads and signing secrets use AES-256-GCM. Each value is bound to its workspace, purpose and row, so it cannot be moved. Keys have IDs, which allows rotation. Passwords use scrypt. Tokens are stored only as hashes.
+
+**Not guaranteed.** Exactly-once delivery is not possible over HTTP. A receiver can see an event again after a replay, or when it is marked idempotent and an uncertain send is retried, so receivers should ignore a repeated `Idempotency-Key`. Rate limits are kept in memory for one process. Daily quotas are in the database.
+
+# Receiver experiment
+
+## Boundaries
 
 A developer chooses the included sample. The only business effect is an increment to a synthetic credit balance. All HTTP requests in the test harness use a port assigned to a new loopback child. No customer repository, arbitrary URL or production account is accepted.
 

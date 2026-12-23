@@ -1,0 +1,20 @@
+# Free web service. Secrets are entered in the Render dashboard and never stored here. See docs/DEPLOYMENT.md.
+services:
+  - type: web
+    name: hooktrace-beta
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build && npm prune --omit=dev
+    startCommand: node --import tsx src/platform/hosted.ts
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - {key: NODE_VERSION, value: 22.22.1}
+      - {key: HOOKTRACE_SIGNUP, value: closed}
+      - {key: HOOKTRACE_CLIENT_IP_HEADER, value: cf-connecting-ip}
+      - {key: HOOKTRACE_DATABASE_URL, sync: false}
+      - {key: HOOKTRACE_MASTER_KEYS, sync: false}
+      - {key: HOOKTRACE_MAIL_FROM, sync: false}
+      - {key: BREVO_API_KEY, sync: false}
+      - {key: HOOKTRACE_ACCESS_CODE, sync: false}

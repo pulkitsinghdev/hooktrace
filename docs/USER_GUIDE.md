@@ -28,7 +28,10 @@ Invoke-RestMethod "$base/api/jobs/$id"
 - Agent activity distinguishes deterministic stages from persisted diagnosis and review. A sample has no live messages. For an older live run inspect the measured inputs, validated answer, recipient, attempts and timestamps. An unresolved intent requires investigation.
 - Repair review shows the exact before and proposed after text. When review is enabled the runner pauses before the reference worker. Choose Approve reference comparison and continue to authorize only that comparison. The proposal is bound to the job and measured input. No merge or change to the application occurs.
 - Verification repeats all eight measurements and checks types, lint and tests. Watch skips the code checks. Reference only means no live code change was accepted. A local pending gate is separate from the repository's CI gate.
-- Recovery & audit shows the workflow ID, next operation, retention and replay. Morning report exports a private JSON record, including unfinished jobs. Do not publish the raw export.
+- Recovery & audit shows the workflow ID, next operation, retention and replay. Open **Morning report** or navigate to `/#morning-report`. Select a job and workspace. The report shows the stored baseline, comparison (when available), decision, checks, recovery evidence and human actions. Unfinished jobs use a preliminary handover through the last recorded timestamp. Unknown accounting never counts as zero. Use the timeline filter to inspect recovery events.
+- Local Omega audits appear under the Credit ledger workspace. These read-only records use the existing private SQLite journal. They show the measured fixture and receipts without implying a repair or Cloud analysis. A pending intent has no verified response. Never repeat it automatically.
+- **Private Markdown** downloads a portable summary of the displayed evidence. **Print / Save PDF** includes the full timeline. **Export private JSON report** keeps the detailed local API record. It is unavailable in static snapshots. Treat all exports as private. Review and redact before sharing.
+- This inspector is separate from the [workspace service](LOCAL-PLATFORM.md). Keep the dashboard on loopback.
 
 ## Stop and recover
 
@@ -45,7 +48,7 @@ These actions require a running dashboard job and a resumable state respectively
 
 ## Integrations and troubleshooting
 
-Workspace shows the provider target and whether local Cloud environment variables exist. Authentication is not inferred from a configured profile. Use node scripts/preflight.mjs --tirion to inspect the installed CLI without making a request. New audit and repair jobs stop at the transport interlock. Historical live work required an isolated, sandboxed Tirion installation, profile chatgpt, service openai_codex, gpt-6.3-astra and subscription billing. The retained adapter also requires HOOKTRACE_TIRION_PATH pointing to the trusted absolute CLI binary. It never uses that setting to bypass the missing hard attempt limit.
+Workspace shows the provider target and whether local Cloud environment variables exist. Authentication is not inferred from a configured profile. Use node scripts/preflight.mjs --tirion to inspect the installed CLI without making a request. New audit and repair jobs stop at the transport interlock. Historical hosted work required a matching sandboxed subscription profile. The retained adapter also requires HOOKTRACE_TIRION_PATH pointing to the trusted absolute CLI binary. It never uses that setting to bypass the missing hard attempt limit.
 
 A completed trusted repair can be rechecked on clean main with npm run gate -- ID after privately configuring SONAR_PROJECT_KEY and SONAR_TOKEN in that process. The reader requires the exact candidate, revision, a post-receipt analysis and an actual gate. Keep tokens out of files and logs. For a fresh clone with no repair, inspect the Actions link in the README.
 

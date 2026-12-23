@@ -1,60 +1,63 @@
-# Guided publication
+# Deploy the free beta
 
-## 1. Confirm local readiness
+**Status on 23 December 2026: deployed at https://hooktrace-beta.onrender.com** on Render Free, Neon Free and Brevo. Registration is open with an access code. The [live test](../DEVELOPMENT_STATUS.md#live-test--23-december-2026) passed. Step 7 below, opening it to everyone, has not been done. Follow this guide to run your own copy. The steps that create accounts or enter secrets belong to the project owner.
 
-~~~powershell
-git status --short --branch
-git log -1 --oneline
-git remote -v
-npm.cmd ci
-npm.cmd run check
-npm.cmd run recovery
-~~~
+## Choice of host
 
-Expect a clean main branch, a local commit and successful checks. A new repository normally has no remote. Stop here if any check fails. Review the log files manually and copy only selected safe evidence under runs/published/ before a separate commit. Never stage .env or raw job directories.
+The service needs a long-running Node process, raw TLS sockets with a pinned address, PostgreSQL with roles and row policies, and no charges. Limits below come from the providers' own documentation, read on 23 December 2026.
 
-## 2. GitHub checkpoint
+| Option | Free allowance and limits | Decision |
+| --- | --- | --- |
+| [Render web service](https://render.com/docs/free) | 750 hours a month for each workspace. Sleeps after 15 idle minutes, and waking takes about a minute. Files are lost on restart. No free background workers. Render says not to use it for production. Without a payment method it suspends services at a limit. | **Chosen** for the app, with the worker in the same process |
+| [Neon PostgreSQL](https://neon.com/docs/introduction/plans) | 100 compute hours and 1 GB for each project, 5 GB of egress, sleeps after 5 idle minutes, 6 hours of history. Compute stops when hours run out. | **Chosen** for data |
+| [Brevo email](https://www.brevo.com/pricing/) | Up to 300 emails a day after the account is approved | **Chosen**, with one verified sender address and no domain |
+| [Resend email](https://resend.com/docs/knowledge-base/account-quotas-and-limits) | 100 emails a day, 3,000 a month | Supported. Sending to other people needs a domain. |
+| [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/plans/) | Up to 20 widgets | Optional. Needed for open registration without an access code. |
+| [Cloudflare Workers](https://developers.cloudflare.com/workers/platform/limits/) | 10 ms of CPU for each request | Rejected. Too little CPU for password hashing, and the pinned-address TLS send is not available. |
+| [Render PostgreSQL](https://render.com/docs/free) | Expires after 30 days | Rejected |
 
-Stop before authentication and publication. After you approve, sign in personally and create an empty GitHub repository without generated files. A public project exposes all commits and history. Review the license, provenance and every committed file first. With your own confirmed URL, the following commands add the remote locally and inspect it.
+Known effects: a sender with a short timeout can miss a sleeping service, and GitHub does not retry by itself. An uptime check on `/health` every 10 minutes prevents sleep and uses about 744 of the 750 hours, so run only one always-on free service. This setup is for a beta, not for critical traffic.
 
-~~~powershell
-$RepositoryUrl = Read-Host 'Paste the newly created GitHub HTTPS repository URL'
-git remote add origin $RepositoryUrl
-git remote -v
-~~~
+## Deploy
 
-If origin already exists, inspect it rather than replacing it. Stop again before pushing. After approval, git push -u origin main publishes the branch. Expect a tracking branch and a GitHub commit matching git rev-parse HEAD. The initial main scan will fail if Sonar is not configured yet. Keep that failure visible.
+1. **Prepare the database.** Sign in to Neon and create a project in Singapore on the Free plan. Do not add a payment method. Copy the *direct* connection string of the owner role.
+2. **Create the schema and secrets** on your computer. The command creates the restricted role and writes `runs/hosted/web.env` and `runs/hosted/master-keys`, readable only by you.
 
-## 3. SonarQube Cloud checkpoint
+   ~~~bash
+   read -rsp 'Owner database URL ' HOOKTRACE_OWNER_URL; export HOOKTRACE_OWNER_URL
+   npm run hosted -- setup
+   unset HOOKTRACE_OWNER_URL
+   ~~~
 
-Stop before account linking or secret entry. Import the repository on [SonarQube Cloud](https://sonarcloud.io/), confirm the correct organization, main branch and plan, then choose CI-based analysis. Avoid running automatic analysis alongside CI. In GitHub Actions settings add SONAR_PROJECT_KEY and SONAR_ORGANIZATION as repository variables and SONAR_TOKEN as a secret. Follow the [official setup](https://docs.sonarsource.com/sonarqube-cloud/). Never include a token in a command, file, screenshot or chat.
+3. **Prepare email.** Sign in to Brevo, verify one sender address and create an API key for transactional email.
+4. **Create the service.** In Render choose New, then Blueprint, connect the repository through GitHub sign-in and pick the reviewed branch. [render.yaml](../render.yaml) sets the free plan. Enter the secret values when asked. Use a long random access code. Do not add a payment method.
+5. **Check it while registration is closed.**
 
-Rerun the main workflow for the intended SHA. Inspect scanner output, the Cloud main branch revision and every gate condition. Correct failures in source and tests. Never relax the gate. In a local PowerShell session with privately configured read access, run npm.cmd run gate -- <repair-id>. The reader requires the latest matching main revision, reviewed candidate digest and a post-repair analysis. An unavailable or unsupported API leaves review pending. Configure protected branches and verified pre-merge checks separately before accepting contributions.
+   ~~~bash
+   curl -fsS https://YOUR-HOST/health
+   curl -fsS https://YOUR-HOST/ready
+   ~~~
 
-## 4. Dashboard checkpoint
+   `revision` must match the deployed commit.
+6. **Open registration to invited testers.** Set `HOOKTRACE_SIGNUP=open` and keep the access code. Complete the live test below.
+7. **Open it to everyone** only after the live test and security review pass. Create a Turnstile widget for the host name, set both keys and remove the access code.
 
-For a static demo, start npm.cmd run dashboard locally. In another terminal, after manually inspecting the selected API response for private metadata, create a snapshot. It contains operational IDs, code excerpts and timestamps. Obtain approval before making it public.
+Finally delete `runs/hosted/web.env`, move the master key to a password manager and make a first backup. See [operations](OPERATIONS.md) for backup, rollback and recovery.
 
-~~~powershell
-$RunId = [guid](Read-Host 'Reviewed run UUID')
-$Snapshot = Invoke-RestMethod "http://127.0.0.1:4173/api/jobs/$RunId"
-$Snapshot | ConvertTo-Json -Depth 30
-~~~
+## Live test
 
-Stop for review. After approval, generate a static build. The JSON file is written only to ignored dist.
+Use a disposable mailbox and the [staging receiver](../render.receiver.yaml), which is a real HTTPS service you control.
 
-~~~powershell
-$env:VITE_SNAPSHOT = '1'
-try {
-  npm.cmd run build
-  if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-  $Path = Join-Path (Get-Location) 'dist/snapshot.json'
-  [IO.File]::WriteAllText($Path, ($Snapshot | ConvertTo-Json -Depth 30), [Text.UTF8Encoding]::new($false))
-} finally {
-  Remove-Item Env:VITE_SNAPSHOT -ErrorAction SilentlyContinue
-}
-~~~
+1. Register, read the email, verify, sign out and sign in again. Reset the password once.
+2. Create a workspace and a generic source.
+3. Deploy the receiver. Add the destination `https://RECEIVER/hooks/ok` with the file method. Put its challenge and secret into the receiver settings, then enable it. Both settings accept a comma-separated list, so all the test destinations can be set up together.
+4. Send a valid event, the same event again and one with a wrong secret. Expect 202, 200 and 401.
+5. Confirm the delivery, its attempt record and the receiver's count at `/health`.
+6. Repeat with `/hooks/busy-once` (retry), `/hooks/reject` (dead letter) and `/hooks/silent` (uncertain). Replay one of them.
+7. Restart the service during the test and confirm that nothing is sent twice.
+8. Build the Morning After, check its integrity and download each export.
+9. Try to read the first workspace from a second account. Expect 403.
+10. Send false `x-forwarded-for` and `true-client-ip` headers and confirm that sign-in limits still apply. Render's network refuses a false `cf-connecting-ip` header with 403 before it reaches the service.
+11. Delete the test workspace and accounts. Remove the receiver.
 
-Preview the reviewed output locally with npm.cmd exec -- vite preview --host 127.0.0.1. Stop before deployment. After approval, use the static host's direct upload flow for dist only. Verify the deployed label says snapshot and the run ID matches. A snapshot cannot show new work. Rebuilding clears the snapshot.
-
-Keep the worker local initially. A persistent hosted worker would require a private service with a writable persistent volume for runs, sandbox support for Tirion, restricted API access and a separate recovery test. The loopback API is unsuitable for public hosting. No deployment or purchase is included.
+Record the date, revision and results in [the status page](../DEVELOPMENT_STATUS.md). Do not call the beta live before this passes.
