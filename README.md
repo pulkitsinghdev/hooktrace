@@ -24,7 +24,7 @@ The chore: check whether a webhook receiver credits the same event twice, all ni
 | Diagnosis | Reads the measured deliveries and names the fault | Its saved receipt goes to the reviewer |
 | Review | Checks that receipt against the measurements and recommends an action | Its recommendation goes to a person |
 
-Each agent is a separate [Tirion](docs/AGENT-OPERATIONS.md) session with a local model, no tools and one request. A separate repair job can hand a code change to Tirion in an isolated checkout. A person approves every merge, and SonarQube checks `main` after it.
+Each agent is a separate [Tirion](docs/AGENT-OPERATIONS.md) session with a local model, no tools and one request. A separate repair job can hand a code change to Tirion in an isolated checkout. SonarQube checks every pull request before it can be merged, and a person approves the merge.
 
 - **Run log:** [6 h 3 min 55 s unattended](runs/night-shift.log) on 23 December 2026: 13 scheduled audits and 26 agent sessions. The agents were working for 37 min 45 s of it. The rest was waiting, setup and measurement.
 - **Pull the plug:** the process was killed with SIGKILL after the first agent finished. A new process reused its saved receipt and ran only the second agent. Try the same check with `npm run recovery` or `node scripts/process-drill.mjs`.
@@ -32,11 +32,36 @@ Each agent is a separate [Tirion](docs/AGENT-OPERATIONS.md) session with a local
 - **Morning report:** [the public summary](https://hooktrace-beta.onrender.com/#showcase).
 - **Quality gate:** [SonarQube Cloud](https://sonarcloud.io/dashboard?id=pulkitsinghdev_hooktrace&branch=main).
 
+### The repair crew
+
+A second Omega workflow repairs this repository's own SonarQube findings. [Tirion wrote it](src/crew.ts).
+
+| Step | Who | Work |
+| --- | --- | --- |
+| Findings | Omega | Reads the gate and open issues for the exact commit on `main` |
+| Scout | Agent | Picks one file and one rule |
+| Fix | Tirion | Changes only that file and its tests, in a separate worktree |
+| Checks | Omega | Runs the types, lint and changed tests |
+| Reviewer | Agent | Accepts or rejects the change without seeing the scout's reason |
+| Gate | SonarQube | Checks the pull request at that exact commit |
+
+The crew cannot merge. If the gate rejects a repair, `npm run crew -- --after JOB` starts a new attempt that takes the reasons to Tirion. Each step is saved once, so a restart never repeats a finished fix.
+
+Run it from a clean clone of `main` with [Tirion](https://github.com/tirioncode/tirion) signed in to Claude and `gh` signed in to GitHub:
+
+~~~bash
+export HOOKTRACE_TIRION_PATH="$(command -v tirion)" HOOKTRACE_CREW_MODEL=claude-sonnet-5-6
+npm run crew
+~~~
+
+Add `-- --drill` to kill the process right after the fix, then continue with `npm run crew:resume -- JOB`.
+
 ### AI tools used besides Tirion
 
 - **Codex (OpenAI)** wrote the first version of the project and later engineering passes.
-- **Claude Code (Anthropic)** worked on the hosted service, its tests, the interface and the run log script.
+- **Claude Code (Anthropic)** worked on the hosted service, its tests, the interface, the run log script and the GitHub checks, and reviewed the repair crew.
 - **Gemma 3 1B**, run locally with Ollama, is the model behind the two night agents.
+- **Claude Sonnet 5.6 (Anthropic)** is the model Tirion used to write and run the repair crew.
 
 ## Try it locally
 
