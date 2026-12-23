@@ -1,4 +1,4 @@
-import {expect,it} from 'vitest'
+import {it} from 'vitest'
 import {service} from './support/service.ts'
 
 it('ignores a stale session cookie left by an earlier local version',async()=>{
