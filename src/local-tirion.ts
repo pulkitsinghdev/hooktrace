@@ -11,17 +11,13 @@ import {assertLocalIsolation,localChildEnv,verifyLocalOllama} from './local-isol
 
 import {defaultLocalModel,localModels,localModelSchema,localContext as contextLimit,localOutput as outputLimit,type LocalModel} from './local-model.ts'
 
-export {localModelSchema,type LocalModel}
-export type LocalRole='diagnosis'|'remediation'
+import {causes} from './platform/causes.ts'
+import {localTurnReceiptSchema,receiptBase,type LocalTurnReceipt} from './local-receipt.ts'
+
+export {localModelSchema,localTurnReceiptSchema,type LocalModel,type LocalTurnReceipt}
+export type LocalRole='diagnosis'|'remediation'|'incident'
 const sha=(s:string|Buffer)=>createHash('sha256').update(s).digest('hex')
 const hex=z.string().regex(/^[a-f0-9]{64}$/)
-const receiptBase=z.strictObject({session:z.string().regex(/^sess_[A-Za-z0-9_-]{4,100}$/),
-  provider:z.literal('ollama'),model:localModelSchema,finalText:z.string().trim().min(1).max(512),
-  inputTokens:z.int().positive(),outputTokens:z.int().positive(),attempts:z.literal(1),promptSha256:hex,resultSha256:hex})
-export const localTurnReceiptSchema=receiptBase.extend({startedAt:z.iso.datetime(),endedAt:z.iso.datetime(),
-  cliVersion:z.string().trim().min(1).max(160),cliSha256:hex,ollamaVersion:z.string().min(1).max(80),modelDigest:hex,nativeRequestSha256:hex,nativeResponseSha256:hex})
-  .refine(r=>r.startedAt<=r.endedAt,'Invalid launcher timestamps')
-export type LocalTurnReceipt=z.infer<typeof localTurnReceiptSchema>
 const rawResult=z.object({session_id:receiptBase.shape.session,exit_code:z.literal(0),
   provider:z.literal('ollama'),effective_model:localModelSchema,final_text:receiptBase.shape.finalText,
   outcome:z.object({status:z.literal('completed')}),approval_bypass:z.literal(false),sandbox_degraded:z.literal(false),
@@ -85,6 +81,7 @@ function tirionLayout(messages:Record<string,unknown>[],prompt:string){
 
 // Grammar limits the output shape only. All outcomes, including a hold, remain available.
 function auditFormat(role:LocalRole){
+  if(role==='incident')return {type:'object',properties:{cause:{type:'string',enum:causes}},required:['cause'],additionalProperties:false}
   const diagnosis=role==='diagnosis'
   const field=diagnosis?'finding':'decision'
   const choices=diagnosis?['duplicate-credit','no-fault-observed','uncertain']:['recommend-idempotency','no-change','block']
@@ -387,7 +384,7 @@ export async function preflightLocalTirion(model:LocalModel){
 }
 export async function launchLocalTurn(input:{role:LocalRole,prompt:string,model:LocalModel}):Promise<LocalTurnReceipt>{
   const {role,prompt,model}=input
-  if(!['diagnosis','remediation'].includes(role)||typeof prompt!=='string'||!prompt.trim()||
+  if(!['diagnosis','remediation','incident'].includes(role)||typeof prompt!=='string'||!prompt.trim()||
     Buffer.byteLength(prompt)>8192||(prompt.includes(String.fromCharCode(0))||prompt.includes('\r'))||/^[!/@-]/.test(prompt.trimStart()))throw Error('Unsafe local turn input')
   return withLocal(model,prompt,role,async({cliVersion,cliSha256,ollamaVersion,digest,dispatch})=>{
     const startedAt=new Date().toISOString()
