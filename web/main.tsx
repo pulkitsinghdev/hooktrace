@@ -1,15 +1,27 @@
 import {Workspaces} from './workspaces.tsx'
 import {createRoot} from 'react-dom/client'
-import {useState} from 'react'
-import {Webhook,LayoutDashboard,GitBranch,Route,Network,GitPullRequest,History,Sunrise} from 'lucide-react'
+import {useEffect,useState} from 'react'
+import {Webhook,LayoutDashboard,GitBranch,Route,Network,GitPullRequest,History,Sunrise,MoonStar} from 'lucide-react'
 import {useEvidence} from './data.ts'
 import {Overview,Repository,Scenarios,Activity,Repair,Audit,Report} from './views.tsx'
 import {Controls} from './controls.tsx'
+import {Night} from './night.tsx'
+import type {Report as NightReport} from '../src/report/types.ts'
 import './style.css'
 import './product.css'
+// The archived unattended run on this computer. The endpoint exists only in the local dashboard.
+function NightRun(){
+ const [report,set]=useState<NightReport>(),[note,say]=useState('Reading the archive…')
+ useEffect(()=>{
+  let on=true
+  fetch('/api/night/report').then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);if(on){set(d);say('')}}).catch(e=>{if(on)say(e.message)})
+  return ()=>{on=false}
+ },[])
+ return report?<Night report={report}/>:<section role="status">{note}</section>
+}
 const routes=[
  ['Overview',LayoutDashboard,Overview],['Workspace',GitBranch,Repository],['Scenarios',Route,Scenarios],
- ['Agent activity',Network,Activity],['Repair review',GitPullRequest,Repair],['Recovery & audit',History,Audit],['Morning report',Sunrise,Report]
+ ['Agent activity',Network,Activity],['Repair review',GitPullRequest,Repair],['Recovery & audit',History,Audit],['Unattended night',MoonStar,NightRun],['Morning report',Sunrise,Report]
 ] as const
 export function App(){
  const [index,select]=useState(()=>typeof location!=='undefined'&&location.hash==='#morning-report'?routes.length-1:0)

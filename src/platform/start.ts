@@ -1,5 +1,5 @@
 import {mkdirSync,readFileSync,writeFileSync,existsSync,realpathSync,lstatSync} from 'node:fs'
-import {createServer} from 'node:http'
+import {createServer,type RequestListener} from 'node:http'
 import {once} from 'node:events'
 import {resolve} from 'node:path'
 import {randomBytes} from 'node:crypto'
@@ -18,6 +18,9 @@ mkdirSync(dir,{recursive:true,mode:0o700})
 requireThat(realpathSync(dir)===dir&&(lstatSync(dir).mode&0o077)===0,500)
 // Taking the port first prevents two processes from opening the same store.
 const server=createServer().listen(port,'127.0.0.1')
+// Until the store is open, callers get a clear answer instead of a connection that hangs.
+const starting:RequestListener=(_req,res)=>{res.writeHead(503,{'Content-Type':'application/json','Retry-After':'5'});res.end('{"error":"HookTrace is starting","code":"starting"}')}
+server.on('request',starting)
 await once(server,'listening')
 const file=dir+'/master',store=dir+'/db'
 if(!existsSync(file)&&!existsSync(store))writeFileSync(file,randomBytes(32),{flag:'wx',mode:0o600})
@@ -38,7 +41,7 @@ const master=readFileSync(file)
 const box=vault(master.length===32?master:keyring(master.toString('utf8').trim()))
 const policy={allowed:(process.env.HOOKTRACE_DESTINATIONS??'').split(',').filter(Boolean)}
 const worker=new Worker(db,()=>step(db,box,policy),1)
-server.on('request',platform({db,box,origin,policy,accounts:'local',wake:()=>worker.wake()}))
+server.off('request',starting).on('request',platform({db,box,origin,policy,accounts:'local',wake:()=>worker.wake()}))
 server.requestTimeout=12000
 server.headersTimeout=8000
 await worker.start()

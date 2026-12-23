@@ -48,6 +48,6 @@ async function main(){
 }
 main().catch(e=>{
  // Connection errors can contain host names, so only our own messages are shown.
- log({event:'start_failed',reason:e?.code?'database '+e.code:e instanceof Error?e.message:'unknown'})
+ log({event:'start_failed',reason:e?.code==='42501'?'The web process must use the restricted hooktrace_web role':e?.code?'database '+e.code:e instanceof Error?e.message:'unknown'})
  process.exit(1)
 })

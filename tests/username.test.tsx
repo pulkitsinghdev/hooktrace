@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {LoginField} from '../web/workspaces.tsx'
+import {LoginField} from '../web/entry.tsx'
 import {loginName} from '../src/platform/server.ts'
 
 const pattern=/pattern="([^"]+)"/.exec(renderToStaticMarkup(<LoginField/>))?.[1]??''
