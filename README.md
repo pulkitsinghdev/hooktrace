@@ -49,9 +49,11 @@ The crew cannot merge. If the gate or the reviewer rejects a repair, `npm run cr
 
 **First use, 23 December 2026.** The [crew log](runs/repair-crew.log) has every step. A person started and watched these jobs, so they are not part of the six-hour run.
 
-1. The crew fixed five path issues in one script. The process was killed after the fix was saved, and a new process reused it. SonarQube then rejected [pull request 8](https://github.com/pulkitsinghdev/hooktrace/pull/8): one issue was left and the new lines had no measured coverage.
-2. The reviewer rejected the second fix because it changed which paths the script accepts. No pull request was opened, and the owner answered the question.
-3. The next job stopped because the scout gave no valid answer. The one after it used the owner's answer and passed with no issues and 100% coverage of new lines. The owner approved the merge of [pull request 11](https://github.com/pulkitsinghdev/hooktrace/pull/11).
+1. SonarQube had five open path issues in one script. The process was killed after the crew's first fix was saved, and a new process reused it. SonarQube then rejected [pull request 8](https://github.com/pulkitsinghdev/hooktrace/pull/8): one issue was left and the new lines had no measured coverage.
+2. The reviewer rejected the second fix because it changed which paths the script accepts. The owner answered that question, and [pull request 11](https://github.com/pulkitsinghdev/hooktrace/pull/11) passed and was merged.
+3. The gate on `main` stayed red. A pull request check only judges changed lines, and one old line was still flagged. The crew went again. The reviewer rejected a fix that added no protection, the owner answered once more, and [pull request 13](https://github.com/pulkitsinghdev/hooktrace/pull/13) passed and was merged. The gate on `main` then passed with no open security issues.
+
+One of the six jobs stopped early because the scout gave no valid answer.
 
 Run it from a clean clone of `main` with [Tirion](https://github.com/tirioncode/tirion) signed in to Claude and `gh` signed in to GitHub:
 
