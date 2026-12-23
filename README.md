@@ -47,6 +47,14 @@ A second Omega workflow repairs this repository's own SonarQube findings. [Tirio
 
 The crew cannot merge. If the gate or the reviewer rejects a repair, `npm run crew -- --after JOB` starts a new attempt that takes the reasons to Tirion. When the reviewer raises a question only the owner can settle, add `--answer "your decision"`. An answer cannot override a failed check. Each step is saved once, so a restart never repeats a finished fix.
 
+**First use, 23 December 2026.** The [crew log](runs/repair-crew.log) has every step. A person started and watched these jobs, so they are not part of the six-hour run.
+
+1. SonarQube had five open path issues in one script. The process was killed after the crew's first fix was saved, and a new process reused it. SonarQube then rejected [pull request 8](https://github.com/pulkitsinghdev/hooktrace/pull/8): one issue was left and the new lines had no measured coverage.
+2. The reviewer rejected the second fix because it changed which paths the script accepts. The owner answered that question, and [pull request 11](https://github.com/pulkitsinghdev/hooktrace/pull/11) passed and was merged.
+3. The gate on `main` stayed red. A pull request check only judges changed lines, and one old line was still flagged. The crew went again. The reviewer rejected a fix that added no protection, the owner answered once more, and [pull request 13](https://github.com/pulkitsinghdev/hooktrace/pull/13) passed and was merged. The gate on `main` then passed with no open security issues.
+
+One of the six jobs stopped early because the scout gave no valid answer.
+
 Run it from a clean clone of `main` with [Tirion](https://github.com/tirioncode/tirion) signed in to Claude and `gh` signed in to GitHub:
 
 ~~~bash

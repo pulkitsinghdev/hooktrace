@@ -1,0 +1,132 @@
+HOOKTRACE REPAIR CREW LOG
+Copied from the crew's own job records. Times are UTC, 23 December 2026.
+Checkpoint lines are left out and local folder paths are shortened. Nothing else is removed.
+A person started and watched these jobs. They are separate from the six-hour run in night-shift.log.
+
+JOB 1  ebd00c52-23b4-46a5-8def-2230e1f9b54c
+Record SHA-256 e4771518ab792bccb4ad1e14163a2470eb51123f40cfa0ecf8181bf4087393bf
+19:03:49  findings  started
+19:03:51  findings  completed  (2s)
+19:03:51  scout     started
+19:05:07  scout     completed  scripts/night-log.py, pythonsecurity:S8707 (1m 16s)
+19:05:08  fix       started
+19:07:48  fix       completed  changed scripts/night-log.py, tests/night-log.test.ts (2m 40s)
+19:07:48  fix       drill      Hard stop after the fix was saved
+19:08:22  workflow  resume     continues at fix
+19:08:23  fix       reused
+19:08:23  checks    started
+19:08:23  checks    stopped    EEXIST: file already exists, symlink 'node_modules' -> 'runs/crew/ebd00c52-23b4-46a5-8def-2230e1f9b54c/worktree/node_modules'
+19:11:38  workflow  resume     continues at checks
+19:11:38  checks    started
+19:12:07  checks    completed  passed (29s)
+19:12:07  reviewer  started
+19:12:53  reviewer  completed  accept: Every flagged file access is now confined by resolved path to runs/ or the archive, in-bounds behaviour is unchanged (out-of-bounds paths are now deliberately rejected), no suppression or weakened test was added, and all listed checks passed. (46s)
+19:12:53  publish   started
+19:12:59  publish   completed  https://github.com/pulkitsinghdev/hooktrace/pull/8 (6s)
+19:13:00  gate      started
+19:19:37  gate      completed  ERROR on commit 67c6362a98f7 (6m 38s)
+
+JOB 2  29f1d9bb-8272-4375-bcfa-7bddd59b629c
+Record SHA-256 92f5b834772211a1010342a5c06410671eac84e269c5f72908efbabdcfbafd47
+Follows job ebd00c52-23b4-46a5-8def-2230e1f9b54c
+19:50:09  findings  started
+19:50:10  findings  completed  (1s)
+19:50:10  lessons   started
+19:50:11  lessons   completed  (1s)
+19:50:11  scout     started
+19:51:30  scout     completed  scripts/night-log.py, pythonsecurity:S8707 (1m 18s)
+19:51:30  fix       started
+19:53:08  fix       completed  changed scripts/night-log.py, tests/native/test_night_log.py (1m 37s)
+19:53:08  checks    started
+19:53:54  checks    completed  passed (47s)
+19:53:55  reviewer  started
+19:54:45  reviewer  completed  reject: The new check refuses any archive or output path outside the current working folder, which previously worked and is likely for a private archive kept outside the checkout, so the program's behaviour is not preserved. (50s)
+19:54:46  publish   stopped    Rejected, no pull request: The new check refuses any archive or output path outside the current working folder, which previously worked and is likely for a private archive kept outside the checkout, so the program's behaviour is not preserved.
+
+JOB 3  721d6396-3604-40a9-8ba4-da27f18eb9d8
+Record SHA-256 bcfe62669c39999119dda1513107a12eedce13cf6052d590e0d6b445c66ba105
+Follows job 29f1d9bb-8272-4375-bcfa-7bddd59b629c
+20:17:21  owner     answer     Yes. The script may refuse any path outside the folder it is run from. The archive is kept inside the project folder.
+20:17:22  findings  started
+20:17:25  findings  completed  (4s)
+20:17:26  lessons   started
+20:17:26  lessons   completed  (0s)
+20:17:27  scout     started
+20:19:13  scout     stopped    Unverified agent result
+
+JOB 4  aa98870b-bb7a-45e3-bcdb-f18f60389ab6
+Record SHA-256 8637c68feb37cb951c70f5de67b629ef54a8e56e79afdabbcb7fe85b5106f1fb
+Follows job 29f1d9bb-8272-4375-bcfa-7bddd59b629c
+20:20:00  owner     answer     Yes. The script may refuse any path outside the folder it is run from. The archive is kept inside the project folder.
+20:20:01  findings  started
+20:20:02  findings  stopped    fetch failed
+20:21:09  workflow  resume     continues at findings
+20:21:09  findings  started
+20:21:11  findings  completed  (2s)
+20:21:11  lessons   started
+20:21:11  lessons   completed  (0s)
+20:21:11  scout     started
+20:22:16  scout     completed  scripts/night-log.py, pythonsecurity:S8707 (1m 05s)
+20:22:17  fix       started
+20:24:11  fix       completed  changed scripts/night-log.py, tests/native/test_night_log.py (1m 54s)
+20:24:11  checks    started
+20:25:04  checks    completed  passed (53s)
+20:25:04  reviewer  started
+20:25:57  reviewer  completed  accept: Every file the script opens is now resolved and confined to the run folder, as the owner approved, with otherwise unchanged behaviour, added tests, no suppressions and all checks passing. (53s)
+20:25:58  publish   started
+20:26:05  publish   completed  https://github.com/pulkitsinghdev/hooktrace/pull/11 (7s)
+20:26:05  gate      started
+20:26:05  gate      unreadable SonarQube could not be read, waiting
+20:32:45  gate      completed  OK on commit b4251e09f8f0 (6m 40s)
+
+JOB 5  6f7e1b82-e804-4588-86f5-afd04a1f66de
+Record SHA-256 bba90587d732b2be6359598c6ce2d7ef3dc1cccd67ad4268e6e5460d2acfdc95
+20:44:16  findings  started
+20:44:18  findings  completed  (2s)
+20:44:19  lessons   started
+20:44:19  lessons   completed  (0s)
+20:44:19  scout     started
+20:45:45  scout     completed  scripts/night-log.py, pythonsecurity:S8707 (1m 26s)
+20:45:45  fix       started
+20:47:35  fix       completed  changed scripts/night-log.py (1m 49s)
+20:47:35  checks    started
+20:48:27  checks    completed  passed (52s)
+20:48:27  reviewer  started
+20:49:12  reviewer  completed  reject: The diff only moves the same realpath and prefix checks into a helper, adding no protection, and nothing shown demonstrates that the path traversal finding at line 83 is fixed. (45s)
+20:49:12  publish   stopped    Rejected, no pull request: The diff only moves the same realpath and prefix checks into a helper, adding no protection, and nothing shown demonstrates that the path traversal finding at line 83 is fixed.
+
+JOB 6  a428ad86-3ff8-49f4-a1a6-c522bfd9bf3a
+Record SHA-256 ccff42c1085a2da841e5a7bfda427c913ec91c7d5b5060e7c83992d4185ec3fb
+Follows job 6f7e1b82-e804-4588-86f5-afd04a1f66de
+20:50:40  owner     answer     Yes. The script must always write runs/night-shift.log and its manifest inside the folder it is run from. Remove the output path argument. It only takes the archive path.
+20:50:40  findings  started
+20:50:42  findings  completed  (2s)
+20:50:42  lessons   started
+20:50:43  lessons   completed  (0s)
+20:50:43  scout     started
+20:51:50  scout     completed  scripts/night-log.py, pythonsecurity:S8707 (1m 07s)
+20:51:50  fix       started
+20:53:18  fix       completed  changed scripts/night-log.py, tests/native/test_night_log.py (1m 28s)
+20:53:18  checks    started
+20:54:07  checks    completed  passed (48s)
+20:54:08  reviewer  started
+20:55:36  reviewer  completed  accept: As the Owner decided, the diff removes the argument that chose the output paths, fixing both at contained locations rather than repeating the rejected helper refactor, with no suppression or weakened test and all listed checks passing. (1m 28s)
+20:55:37  publish   started
+20:55:44  publish   completed  https://github.com/pulkitsinghdev/hooktrace/pull/13 (7s)
+20:55:44  gate      started
+20:55:45  gate      unreadable SonarQube could not be read, waiting
+21:00:21  gate      completed  OK on commit 027c8e0603f7 (4m 37s)
+
+WHAT CAME OF IT
+Job 1  Killed with SIGKILL after the fix was saved. The new process reused the fix and did not call Tirion for it again.
+       It then stopped on a bug in the crew. Tirion fixed that bug and the same job continued.
+       SonarQube rejected the pull request: one security issue was left and new lines had 0% coverage.
+Job 2  The reviewer agent rejected the fix. No pull request was opened.
+Job 3  The scout gave no valid answer. The job stopped without a change.
+Job 4  Took the owner's answer to Tirion. A lost connection stopped it once and it was resumed.
+       SonarQube passed the pull request and it was merged after the owner approved. That was not the end of it.
+       A pull request check only judges changed lines. One old line was still flagged, so the gate on main stayed red.
+Job 5  Took that last issue. The reviewer rejected the fix because it moved the same checks around and added no protection.
+Job 6  Used the owner's second answer, so the script no longer lets anyone choose where it writes.
+       SonarQube passed the pull request and it was merged after the owner approved.
+       SonarQube then checked main at 8d83ab648237: the gate passed with no open security issues.
