@@ -44,6 +44,21 @@ class GateTests(unittest.TestCase):
             self.assertEqual(start.call_args.args[0], ["node", "src/local-audit.ts", "preflight"])
             self.assertEqual(start.call_args.kwargs["stdin"], m.subprocess.DEVNULL)
 
+    def test_snapshot_requires_real_journal_envelope(self):
+        record = dict(v=1, jobId="j", revision="r", name="omega-2", value={"checkpoint": {"phase": "after_superstep"}})
+
+        def read(obj):
+            raw = json.dumps(obj)
+            return m.snapshot(raw, hashlib.sha256(raw.encode()).hexdigest(), "j", "r", "omega-2")
+
+        self.assertEqual(read(record), record["value"])
+        for change in (dict(v=True), dict(v=2), dict(jobId="other"), dict(revision="old"),
+                       dict(name="omega-1"), dict(value=[]), dict(checkpoint={})):
+            with self.assertRaises(RuntimeError):
+                read(record | change)
+        with self.assertRaises(RuntimeError):
+            read(record["value"])
+
     def test_no_overwrite(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "record.json"

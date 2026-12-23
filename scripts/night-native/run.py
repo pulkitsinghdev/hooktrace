@@ -73,11 +73,20 @@ def unpack(raw, digest):
     return json.loads(raw)
 
 
+def snapshot(raw, digest, job, revision, name):
+    record = unpack(raw, digest)
+    require(isinstance(record, dict) and set(record) == {"v", "jobId", "revision", "name", "value"}
+            and type(record["v"]) is int and record["v"] == 1 and record["jobId"] == job
+            and record["revision"] == revision and record["name"] == name
+            and isinstance(record["value"], dict), "Snapshot binding mismatch")
+    return record["value"]
+
+
 def journal(job, revision, fixture, finished, database=DB):
     with sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True) as db:
         db.execute("PRAGMA query_only=ON")
         db.execute("PRAGMA trusted_schema=OFF")
-        snapshots = dict((name, unpack(b, d)) for name, b, d in db.execute(
+        snapshots = dict((name, snapshot(b, d, job, revision, name)) for name, b, d in db.execute(
             "SELECT name,body,digest FROM snapshots WHERE job_id=?", (job,)))
         seed = snapshots.get("measurements", {})
         require(seed.get("fixture") == fixture and seed.get("modelDigest") == DIGEST
