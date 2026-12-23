@@ -35,6 +35,6 @@ export function App(){
  <div className="page local"><main id="main"><header className="top"><div><small>{run?.meta.mode??'LOCAL'} · {run?.native?'Local audit · read only':run?.meta.mode==='repair'?'Live repair job':run?.meta.mode==='audit'?'Live review / reference':'Deterministic sample'}</small><h1>{title}</h1></div>
  {run&&<select aria-label="Select run" value={run.meta.id} onChange={e=>choose(e.target.value)}>{jobs.map(j=><option key={j.id} value={j.id}>{j.mode} · {j.id.slice(0,8)} · {new Date(j.start).toLocaleString()}</option>)}</select>}</header>
  {!snapshot&&<Controls {...controls} configure={index===1} review={()=>select(4)}/>}
- {state?<section role="status">{state}</section>:run&&<View key={run.meta.id} run={run} controls={controls}/>}</main><Footer compact/></div></div>
+ {state?<section role="status">{state}</section>:run&&<View key={run.meta.id} run={run} controls={controls}/>}</main><Footer compact local/></div></div>
 }
 if(typeof document!=='undefined')createRoot(document.getElementById('root')!).render((document.querySelector('meta[name="hooktrace-service"]')||location.port==='4180')?<Workspaces/>:<App/>)

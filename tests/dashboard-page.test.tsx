@@ -30,7 +30,7 @@ it('starts the local dashboard, follows runs and works through its controls',asy
  const n=network({'GET /api/settings':settings(),'GET /api/jobs':[done.meta,waiting.meta],'POST /api/evidence':(c:{body:{id:string}})=>c.body.id===two?waiting:done,'POST /api/jobs':{id:two},'POST /api/spaces':{id:'sample'},'GET /api/night/report':new Refusal(404,{error:'No archive on this computer'})})
  let App!:typeof import('../web/main.tsx').App
  await act(async()=>{({App}=await import('../web/main.tsx'))});await settle();expect(holder.textContent).toContain('HookTrace');holder.remove()
- await show(<App/>);expect(text()).toContain('2 jobs')
+ await show(<App/>);expect(text()).toContain('2 jobs');expect(document.querySelector('footer p')?.textContent).toBe('Made with ❤️ by Pulkit Singh');expect([...document.querySelectorAll('footer nav a')].map(a=>a.textContent)).toEqual(['Source on GitHub'])
  await click('Run sample');expect(n.sent('/api/jobs')).toEqual([{action:'start',workspace:'sample'}]);expect(has('Review proposal')).toBe(true)
  agree=false;await click('Cancel run');expect(n.sent('/api/jobs').length).toBe(1);agree=true;await click('Cancel run');await click('Resume');expect(n.sent('/api/jobs').slice(1)).toEqual([{action:'cancel',id:two},{action:'resume',id:two}])
  await click('Review proposal');expect(document.querySelector('h1')?.textContent).toBe('Repair review')

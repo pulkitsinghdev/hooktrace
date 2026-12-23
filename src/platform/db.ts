@@ -41,6 +41,9 @@ function connection(raw:string,max:number){
 async function transact<T>(pool:pg.Pool,run:(c:pg.PoolClient)=>Promise<T>){
  const client=await pool.connect()
  let broken:Error|undefined
+ // The pool listens only to idle connections. Without this, losing one in use would stop the whole process.
+ const lost=(e:Error)=>{broken=e}
+ client.on('error',lost)
  try{
   await client.query('begin')
   const result=await run(client)
@@ -49,7 +52,7 @@ async function transact<T>(pool:pg.Pool,run:(c:pg.PoolClient)=>Promise<T>){
  }catch(e){
   await client.query('rollback').catch(x=>{broken=x})
   throw e
- }finally{client.release(broken)}
+ }finally{client.off('error',lost);client.release(broken)}
 }
 export function postgres(options:{app:string,owner?:string,max?:number}):Database{
  const pool=connection(options.app,options.max??5)

@@ -201,6 +201,15 @@ it('holds a job whose worker was killed after sending',async()=>{
  expect(await again()).toBe(false);expect(sent).toBe(0)
  expect(await state(id)).toMatchObject({state:'uncertain',last:{result:'interrupted'}});expect(await db.sql('select kind,state from ht_incident where job=$1',id)).toEqual([{kind:'uncertain',state:'open'}])
 },30000)
+it('refuses the work but keeps running when a connection is lost in the middle of a transaction',async()=>{
+ const own=postgres({app:url,max:1}),admin=new pg.Client(url);await admin.connect()
+ await expect(own.tx({},async t=>{
+  const {pid}=(await t.query('select pg_backend_pid() as pid')).rows[0] as {pid:number}
+  await admin.query('select pg_terminate_backend($1)',[pid]);await new Promise(r=>setTimeout(r,300));await t.query('select 1')
+ })).rejects.toThrow()
+ expect(await own.tx({},async t=>(await t.query('select 1 as ok')).rows)).toEqual([{ok:1}])
+ await admin.end();await own.close()
+},20000)
 it('continues after the database drops every connection',async()=>{
  const own=postgres({app:url}),worker=new Worker(own,()=>step(own,box,{},async()=>200)),admin=new pg.Client(url)
  await worker.start();await expect.poll(()=>worker.lastSuccess).toBeGreaterThan(0);await admin.connect()
